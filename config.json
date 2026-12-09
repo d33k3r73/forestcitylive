@@ -1,13 +1,7 @@
 {
   "site_name": "Forest City Live",
-  "default_playlist": "8k",
+  "default_playlist": "sample",
   "playlists": [
-    {
-      "key": "8k",
-      "name": "8k",
-      "m3u": "https://wd.business-cloud-8.ru/get.php?username=8b7725694e67&password=30ff7e2a57&type=m3u_playlist&output=ts",
-      "epg": ["auto"]
-    },
     {
       "key": "sample",
       "name": "Sample (Xtream style)",
