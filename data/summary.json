@@ -1,9 +1,18 @@
 {
+ "sample": {
+  "channels": 33,
+  "shown": 33,
+  "with_guide": 14,
+  "guide_mb": 0.02,
+  "epg": [
+   "https://epg.kanya.io/us/guide.xml.gz"
+  ]
+ },
  "nam": {
   "channels": 1899,
   "shown": 1627,
   "with_guide": 453,
-  "guide_mb": 1.12,
+  "guide_mb": 1.11,
   "epg": [
    "https://epg.kanya.io/us/guide.xml.gz"
   ]
@@ -20,7 +29,7 @@
  "free": {
   "channels": 2190,
   "shown": 2190,
-  "with_guide": 741,
+  "with_guide": 734,
   "guide_mb": 3.02,
   "epg": [
    "https://epgshare01.online/epgshare01/epg_ripper_AL1.xml.gz",
