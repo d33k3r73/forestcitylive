@@ -85,6 +85,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .pg.none{background:transparent;color:var(--mute);font-size:13px;display:flex;align-items:center}
 .nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--live);z-index:1;pointer-events:none}
 @media(max-width:600px){.c0{width:120px}.grow .c0 .logo{display:none}}
+.appp{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.appp h3{margin:0;font-size:20px;font-weight:600}
+.appp p{margin:0;color:var(--mute);font-size:15px}
+.stores{display:flex;gap:10px;flex-wrap:wrap}
+.store{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:12px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;font-size:15px}
+.store.alt{background:var(--panel2);color:var(--ink);font-weight:500}
+.links{display:grid;gap:8px}
+.lk{display:flex;gap:8px;align-items:center;background:var(--panel2);border-radius:10px;padding:8px 8px 8px 12px}
+.lk code{flex:1;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.lk span{font-size:13px;width:64px;flex:none}
+.steps{margin:0;padding-left:20px;color:var(--mute);font-size:15px}
 .qrwrap{display:none;margin:0 auto;background:#fff;color:#111;border-radius:16px;padding:24px;max-width:420px;text-align:center}
 .qrwrap.on{display:block}
 .qrwrap h3{margin:0 0 4px;font-size:24px}
@@ -130,10 +141,24 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
       <div class="nx" id="cnext"></div>
       <div class="acts">
         <button class="btn" id="prev">Prev</button><button class="btn" id="next">Next</button>
-        <button class="btn" id="copy">Copy M3U link</button>
+        <button class="btn pri" id="appb">Get the app</button>
       </div>
       <div class="foot" id="status"></div>
     </div>
+  </section>
+  <section class="appp" id="appp" hidden aria-label="Get the app">
+    <h3>Watch in a free app</h3>
+    <p>An app plays more channels than the browser and keeps the full TV guide. Install one, then paste the two links below into it.</p>
+    <div class="stores" id="stores"></div>
+    <div class="links">
+      <div class="lk"><span>Playlist</span><code id="lkM"></code><button class="btn" data-copy="lkM">Copy</button></div>
+      <div class="lk" id="lkEw"><span>Guide</span><code id="lkE"></code><button class="btn" data-copy="lkE">Copy</button></div>
+    </div>
+    <ol class="steps">
+      <li>Open the app and add a new playlist (M3U) source. Paste the playlist link.</li>
+      <li>If it asks for a TV guide (EPG), paste the guide link.</li>
+      <li>Wait a minute for the guide to load, then pick a channel.</li>
+    </ol>
   </section>
   <section aria-label="Channels">
     <div class="list" id="list"></div>
@@ -246,7 +271,16 @@ $("vList").onclick=()=>setMode("list");$("vGuide").onclick=()=>setMode("guide");
 const step=d=>{if(!view.length)return;let k=view.indexOf(all[cur]);k=k<0?0:(k+d+view.length)%view.length;play(all.indexOf(view[k]))};
 $("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
 addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowDown"){e.preventDefault();step(1)}if(e.key==="ArrowUp"){e.preventDefault();step(-1)}});
-$("copy").onclick=async()=>{const u=new URL(`data/${$("src").value}.m3u`,location.href).href;try{await navigator.clipboard.writeText(u);$("copy").textContent="Copied"}catch(e){$("copy").textContent=u}setTimeout(()=>$("copy").textContent="Copy M3U link",2500)};
+const EPG={nam:"https://epg.kanya.io/us/guide.xml.gz",ca:"https://epg.kanya.io/us/guide.xml.gz",free:""};
+const IOS='<a class="store" href="https://apps.apple.com/ca/app/openiptv/id6761343400" target="_blank" rel="noopener">OpenIPTV for iPhone</a>';
+const AND='<a class="store" href="https://play.google.com/store/apps/details?id=studio.scillarium.ottnavigator" target="_blank" rel="noopener">OTT Navigator for Android</a>';
+function appPanel(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),and=/Android/.test(ua);
+ $("stores").innerHTML=ios?IOS+AND.replace('class="store"','class="store alt"'):and?AND+IOS.replace('class="store"','class="store alt"'):IOS+AND;
+ const k=$("src").value;$("lkM").textContent=new URL(`data/${k}.m3u`,location.href).href;
+ $("lkE").textContent=EPG[k]||"Loads automatically from the playlist";$("lkEw").querySelector("button").hidden=!EPG[k]}
+$("appb").onclick=()=>{const p=$("appp");p.hidden=!p.hidden;$("appb").textContent=p.hidden?"Get the app":"Hide app info";if(!p.hidden){appPanel();p.scrollIntoView({behavior:"smooth",block:"start"})}};
+$("appp").onclick=async e=>{const b=e.target.closest("[data-copy]");if(!b)return;const t=$(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t);b.textContent="Copied"}catch(x){const r=document.createRange();r.selectNodeContents($(b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selected"}setTimeout(()=>b.textContent="Copy",2500)};
+$("src").addEventListener("change",()=>{if(!$("appp").hidden)appPanel()});
 $("qrb").onclick=()=>{const u=location.href.split("#")[0];$("qr").innerHTML="";$("qrurl").textContent=u;
  try{new QRCode($("qr"),{text:u,width:240,height:240,correctLevel:QRCode.CorrectLevel.M})}catch(e){$("qr").textContent="QR library didn't load."}
  $("qrwrap").classList.add("on");$("app").style.display="none"};
