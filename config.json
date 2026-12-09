@@ -1,14 +1,14 @@
 {
   "site_name": "Forest City Live",
-  "default_playlist": "8K",
+  "default_playlist": "sample",
   "playlists": [
-{
-      "key": "8K",
-      "name": "8K",
-      "m3u": "http://wd.business-cloud-8.ru/get.php?username=8b7725694e67&password=30ff7e2a57&type=m3u_playlist&output=ts",
+    {
+      "key": "sample",
+      "name": "Sample (Xtream style)",
+      "m3u": "my/sample.m3u",
       "epg": ["auto"]
-    },    
-{
+    },
+    {
       "key": "nam",
       "name": "North America",
       "m3u": "https://iptv-org.github.io/iptv/regions/nam.m3u",
@@ -34,9 +34,7 @@
   "rename_categories": {
     "General": "Local stations"
   },
-  "my_categories": {
-    "Local news": ["ABC KGUN-TV (1080p)", "CBS WDEF-TV (720p)"]
-  },
+  "my_categories": {},
   "move_into_my_categories": true,
   "guide_hours": 12,
   "guide_descriptions": true
