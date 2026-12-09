@@ -4,16 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Forest City Live</title>
-<meta name="description" content="Free live TV test guide built on public playlists.">
+<meta name="description" content="Free live TV guide in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0e1013;--panel:#171a1f;--panel2:#1f232a;--line:#2a2f37;--ink:#eef1f5;--mute:#98a1ad;--acc:#3d8bfd;--accbg:#16305a;--live:#ef4b4b}
+:root{color-scheme:dark;--bg:#0e1013;--panel:#171a1f;--panel2:#1f232a;--line:#2a2f37;--ink:#eef1f5;--mute:#98a1ad;--acc:#3d8bfd;--accbg:#16305a;--live:#ef4b4b;--ok:#3fb27f;--warn:#e0a33a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
-button,select,input{font:inherit;color:inherit}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{max-width:100%;overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .top{display:flex;align-items:center;gap:12px;padding:12px max(3vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -21,52 +24,145 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .brand i{width:22px;height:22px;border-radius:6px;background:var(--acc);display:inline-block;position:relative}
 .brand i::after{content:"";position:absolute;left:8px;top:6px;border:5px solid transparent;border-left:8px solid #fff;border-right:0}
 .tools{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.tools select,.search{background:var(--panel2);border:1px solid var(--line);border-radius:10px;height:40px;padding:0 10px;font-size:15px}
+.tools select,.search{background:var(--panel2);border:1px solid var(--line);border-radius:10px;height:40px;padding:0 10px;font-size:16px}
 .btn{min-height:40px;padding:0 14px;border-radius:10px;background:var(--panel2);font-size:15px;white-space:nowrap}
 .btn.pri{background:var(--acc);color:#fff}
+.btn.warn{background:#3a2a12;color:#f3c77a}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{min-height:32px;padding:0 12px;border-radius:7px;color:var(--mute);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 
 .app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 65px)}
 .rail{border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 65px);overflow-y:auto;position:sticky;top:0}
 .rail button{display:flex;justify-content:space-between;gap:8px;text-align:left;padding:9px 12px;border-radius:10px;color:var(--mute);min-height:42px;align-items:center}
 .rail button[aria-current=true]{background:var(--panel2);color:var(--ink)}
-.rail small{font-size:13px}
+.rail button.mine{color:var(--ink)}
+.rail small{font-size:13px;color:var(--mute)}
 .main{padding:14px max(2vw,12px);display:flex;flex-direction:column;gap:14px}
-@media(max-width:760px){.app{grid-template-columns:1fr}.rail{flex-direction:row;overflow-x:auto;max-height:none;position:static;border-right:0;border-bottom:1px solid var(--line);padding:8px 10px}.rail button{flex:none}.tools{margin-left:0;width:100%}.search{flex:1}}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.rail{flex-direction:row;overflow-x:auto;max-height:none;position:static;border-right:0;border-bottom:1px solid var(--line);padding:8px 10px}.rail button{flex:none}.tools{margin-left:0;width:100%}.search{flex:1 1 100%}.tools select{flex:1}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i aria-hidden="true"></i><span id="sname">Forest City Live</span></div>
+  <div class="tools">
+    <input class="search" id="q" type="search" placeholder="Search channels or shows" aria-label="Search">
+    <select id="src" aria-label="Playlist"></select>
+    <span class="seg" role="group" aria-label="View"><button id="vList" aria-pressed="true">List</button><button id="vGuide" aria-pressed="false">Guide</button></span>
+    <button class="btn" id="qrb">QR flyer</button>
+  </div>
+</header>
 
+<style>
+.mbar{background:#2a2112;border-bottom:1px solid #4a3a1a;padding:10px max(3vw,14px);display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px}
+.mbar strong{color:#f3c77a;font-weight:600;margin-right:4px}
+.mbar label{display:inline-flex;gap:6px;align-items:center;color:var(--mute)}
+.mbar input[type=text]{background:var(--panel2);border:1px solid var(--line);border-radius:10px;height:40px;padding:0 10px;width:180px;font-size:16px}
+.prog{color:var(--mute)}
+</style>
+<div class="mbar" id="mbar" hidden>
+  <strong>Edit mode</strong>
+  <button class="btn" id="scan">Test channels in view</button>
+  <button class="btn" id="hideDead">Hide all dead</button>
+  <label><input type="checkbox" id="showHidden" checked> Show hidden</label>
+  <input type="text" id="newCat" placeholder="New category name" aria-label="New category name"><button class="btn" id="addCat">Add category</button>
+  <button class="btn pri" id="save">Copy settings</button>
+  <button class="btn" id="reset">Undo all edits</button>
+  <span class="prog" id="prog"></span>
+</div>
+
+<style>
+.qrwrap{display:none;margin:20px auto;background:#fff;color:#111;border-radius:16px;padding:24px;max-width:420px;text-align:center}
+.qrwrap.on{display:block}
+.qrwrap h3{margin:0 0 4px;font-size:24px}
+.qrwrap p{margin:6px 0;color:#333;font-size:15px}
+#qr{display:inline-block;margin:12px 0}
+@media print{body{background:#fff}.top,.app,.mbar{display:none!important}.qrwrap{display:block;border:2px solid #111}}
+.savebox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px max(2vw,12px);display:flex;flex-direction:column;gap:10px}
+.savebox textarea{width:100%;height:220px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink)}
+.savebox ol{margin:0;padding-left:20px;color:var(--mute)}
+.savebox a{color:var(--acc)}
+</style>
+<div class="qrwrap" id="qrwrap">
+  <h3>Free live TV</h3>
+  <p>Scan with your phone camera. No app, no sign-up.</p>
+  <div id="qr"></div>
+  <p id="qrurl" style="font-size:13px;word-break:break-all"></p>
+  <p><button class="btn pri" id="print">Print</button> <button class="btn" id="qrclose" style="background:#eee;color:#111">Close</button></p>
+</div>
+<div class="savebox" id="savebox" hidden>
+  <strong>Your new settings</strong>
+  <ol>
+    <li>Tap <b>Copy</b> below.</li>
+    <li>Open <a id="editlink" href="#" target="_blank" rel="noopener">config.json on GitHub</a> and tap the pencil (Edit).</li>
+    <li>Select everything in the file (Ctrl+A), paste (Ctrl+V), then <b>Commit changes</b>.</li>
+    <li>Wait about 2 minutes for GitHub to rebuild, then reload this page.</li>
+  </ol>
+  <textarea id="cfgout" readonly aria-label="Settings to paste"></textarea>
+  <div><button class="btn pri" id="copycfg">Copy</button> <button class="btn" id="closesave">Close</button></div>
+</div>
+
+<div class="app" id="app">
+<nav class="rail" id="rail" aria-label="Categories"></nav>
+<main class="main">
+
+<style>
 .hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
-.screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;width:100%}
 .screen video{position:absolute;inset:0;width:100%;height:100%;background:#000}
 .badge{position:absolute;left:12px;top:12px;background:var(--live);color:#fff;font-size:12px;font-weight:600;padding:2px 8px;border-radius:5px;z-index:2}
 .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#cfd5dd;font-size:15px;z-index:1;pointer-events:none}
 .info{background:var(--panel);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
 .info h2{margin:0;font-size:24px;line-height:1.15;font-weight:600}
 .meta{font-size:14px;color:var(--mute)}
+.bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden}.bar b{display:block;height:100%;background:var(--acc)}
+.nx{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}.nx strong{color:var(--ink);font-weight:500}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
-@media(max-width:760px){.hero{grid-template-columns:1fr}.info h2{font-size:20px}}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.info h2{font-size:20px}}
+/* Phone turned sideways while watching: the player fills the screen */
+@media (orientation:landscape) and (max-height:560px){
+  body.watching{overflow:hidden}
+  body.watching .screen{position:fixed;inset:0;z-index:100;border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;height:100dvh}
+  body.watching .badge{display:none}
+}
+</style>
+<section class="hero" aria-label="Now playing">
+  <div class="screen" id="screen"><video id="v" playsinline controls muted></video><span class="badge">LIVE</span><div class="msg" id="msg">Loading channels…</div></div>
+  <div class="info">
+    <div class="meta" id="cmeta">Pick a channel</div>
+    <h2 id="ctitle">Forest City Live</h2>
+    <div class="meta" id="ctime"></div>
+    <div class="bar"><b id="cprog" style="width:0"></b></div>
+    <div class="meta" id="cdesc">Tap any channel below to start watching. Turn your phone sideways for full screen.</div>
+    <div class="nx" id="cnext"></div>
+    <div class="acts"><button class="btn" id="prev">Prev</button><button class="btn" id="next">Next</button><button class="btn" id="fs">Full screen</button></div>
+    <div class="meta" id="status"></div>
+  </div>
+</section>
 
+<style>
 .list{background:var(--panel);border-radius:14px;overflow:hidden}
-.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 14px;border-bottom:1px solid var(--line);min-height:58px}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 14px;border-bottom:1px solid var(--line);min-height:58px;cursor:pointer}
 .row[aria-current=true]{background:var(--accbg)}
 .row:hover{background:var(--panel2)}
+.row.off{opacity:.45}
 .num{font-size:13px;color:var(--mute);width:34px;flex:none;text-align:right}
 .logo{width:56px;height:36px;flex:none;border-radius:6px;background:#fff1;display:grid;place-items:center;overflow:hidden;font-size:12px;font-weight:600;color:var(--mute)}
 .logo img{max-width:100%;max-height:100%;object-fit:contain}
-.cn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tag{font-size:12px;color:var(--mute);white-space:nowrap}
-.fav{font-size:18px;color:var(--mute);width:40px;height:40px;flex:none}
-.fav[aria-pressed=true]{color:#f5c542}
-.foot{font-size:13px;color:var(--mute)}
-.more{width:100%;padding:12px;color:var(--acc)}
-
-.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
-.seg button{min-height:32px;padding:0 12px;border-radius:7px;color:var(--mute);font-size:14px}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.cn{display:flex;flex-direction:column;gap:2px}
+.cn{flex:1;display:flex;flex-direction:column;gap:2px}
 .cn b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cn small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mini{height:3px;background:var(--line);border-radius:2px;overflow:hidden;max-width:220px}.mini i{display:block;height:100%;background:var(--acc)}
-.bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden}.bar b{display:block;height:100%;background:var(--acc)}
-.nx{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}.nx strong{color:var(--ink);font-weight:500}
+.tag{font-size:12px;color:var(--mute);white-space:nowrap}
+.fav{font-size:18px;color:var(--mute);width:40px;height:40px;flex:none}
+.fav[aria-pressed=true]{color:#f5c542}
+.ed{display:flex;gap:6px;align-items:center;flex:none}
+.ed select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;height:36px;max-width:150px;font-size:14px}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--mute);white-space:nowrap}
+.pill.ok{background:#173628;color:#8be0b6}.pill.dead{background:#3a1a1a;color:#f2a1a1}
+.more{width:100%;padding:12px;color:var(--acc)}
+.foot{font-size:13px;color:var(--mute)}
+@media(max-width:600px){.tag{display:none}.row{gap:8px;padding:8px 10px}.num{width:26px}.logo{width:44px;height:30px}.ed{flex-wrap:wrap;justify-content:flex-end;max-width:150px}}
 .epg{background:var(--panel);border-radius:14px;overflow-x:auto;position:relative}
 .grid{position:relative}
 .trow{display:flex;height:34px;border-bottom:1px solid var(--line)}
@@ -85,86 +181,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .pg.none{background:transparent;color:var(--mute);font-size:13px;display:flex;align-items:center}
 .nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--live);z-index:1;pointer-events:none}
 @media(max-width:600px){.c0{width:120px}.grow .c0 .logo{display:none}}
-.appp{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
-.appp h3{margin:0;font-size:20px;font-weight:600}
-.appp p{margin:0;color:var(--mute);font-size:15px}
-.stores{display:flex;gap:10px;flex-wrap:wrap}
-.store{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:12px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;font-size:15px}
-.store.alt{background:var(--panel2);color:var(--ink);font-weight:500}
-.links{display:grid;gap:8px}
-.lk{display:flex;gap:8px;align-items:center;background:var(--panel2);border-radius:10px;padding:8px 8px 8px 12px}
-.lk code{flex:1;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
-.lk span{font-size:13px;width:64px;flex:none}
-.steps{margin:0;padding-left:20px;color:var(--mute);font-size:15px}
-.qrwrap{display:none;margin:0 auto;background:#fff;color:#111;border-radius:16px;padding:24px;max-width:420px;text-align:center}
-.qrwrap.on{display:block}
-.qrwrap h3{margin:0 0 4px;font-size:24px}
-.qrwrap p{margin:6px 0;color:#333;font-size:15px}
-#qr{display:inline-block;margin:12px 0}
-@media print{body{background:#fff}.top,.app{display:none}.qrwrap{display:block;border:2px solid #111}}
 </style>
-</head>
-<body>
-<header class="top">
-  <div class="brand"><i aria-hidden="true"></i>Forest City Live</div>
-  <div class="tools">
-    <input class="search" id="q" type="search" placeholder="Search channels" aria-label="Search channels">
-    <select id="src" aria-label="Playlist source">
-      <option value="nam">North America (iptv-org)</option>
-      <option value="ca">Canada (iptv-org)</option>
-      <option value="free">Official free TV (Free-TV)</option>
-    </select>
-    <span class="seg" role="group" aria-label="View"><button id="vList" aria-pressed="true">List</button><button id="vGuide" aria-pressed="false">Guide</button></span>
-    <button class="btn" id="qrb">QR flyer</button>
-  </div>
-</header>
-
-<div class="qrwrap" id="qrwrap">
-  <h3>Free live TV test</h3>
-  <p>Scan with your phone camera. No app, no sign-up.</p>
-  <div id="qr"></div>
-  <p id="qrurl" style="font-size:13px;word-break:break-all"></p>
-  <p><button class="btn pri" id="print">Print</button> <button class="btn" id="qrclose" style="background:#eee">Close</button></p>
-</div>
-
-<div class="app" id="app">
-<nav class="rail" id="rail" aria-label="Categories"></nav>
-<main class="main">
-  <section class="hero" aria-label="Now playing">
-    <div class="screen"><video id="v" playsinline controls muted></video><span class="badge">LIVE</span><div class="msg" id="msg">Loading channels…</div></div>
-    <div class="info">
-      <div class="meta" id="cmeta">Pick a channel</div>
-      <h2 id="ctitle">Forest City Live</h2>
-      <div class="meta" id="ctime"></div>
-      <div class="bar"><b id="cprog" style="width:0"></b></div>
-      <div class="meta" id="cdesc">Channels and categories come straight from the playlist you pick above.</div>
-      <div class="nx" id="cnext"></div>
-      <div class="acts">
-        <button class="btn" id="prev">Prev</button><button class="btn" id="next">Next</button>
-        <button class="btn pri" id="appb">Get the app</button>
-      </div>
-      <div class="foot" id="status"></div>
-    </div>
-  </section>
-  <section class="appp" id="appp" hidden aria-label="Get the app">
-    <h3>Watch in a free app</h3>
-    <p>An app plays more channels than the browser and keeps the full TV guide. Install one, then paste the two links below into it.</p>
-    <div class="stores" id="stores"></div>
-    <div class="links">
-      <div class="lk"><span>Playlist</span><code id="lkM"></code><button class="btn" data-copy="lkM">Copy</button></div>
-      <div class="lk" id="lkEw"><span>Guide</span><code id="lkE"></code><button class="btn" data-copy="lkE">Copy</button></div>
-    </div>
-    <ol class="steps">
-      <li>Open the app and add a new playlist (M3U) source. Paste the playlist link.</li>
-      <li>If it asks for a TV guide (EPG), paste the guide link.</li>
-      <li>Wait a minute for the guide to load, then pick a channel.</li>
-    </ol>
-  </section>
-  <section aria-label="Channels">
-    <div class="list" id="list"></div>
-    <div class="epg" id="epg" hidden><div class="grid" id="grid"></div></div>
-    <p class="foot">Streams come from public playlists maintained on GitHub. Channels marked geo-blocked or not 24/7 may not play everywhere. If a channel won't play in the browser, try the next one, or add the M3U link to TiviMate or VLC.</p>
-  </section>
+<section aria-label="Channels">
+  <div class="list" id="list"></div>
+  <div class="epg" id="epg" hidden><div class="grid" id="grid"></div></div>
+  <p class="foot" id="foot">Streams come from public playlists. Some channels are geo-blocked or not on around the clock.</p>
+</section>
 </main>
 </div>
 
@@ -174,120 +196,181 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const REMOTE={nam:"https://iptv-org.github.io/iptv/regions/nam.m3u",ca:"https://iptv-org.github.io/iptv/countries/ca.m3u",free:"https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"};
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const DEF={site_name:"Forest City Live",default_playlist:"nam",playlists:[{key:"nam",name:"North America",m3u:"https://iptv-org.github.io/iptv/regions/nam.m3u"}],hide_http_channels:true,hide_channels:[],hide_categories:[],hide_channels_in_hidden_categories:true,rename_categories:{},my_categories:{},move_into_my_categories:true};
 const PAGE=60,SPAN=180,PX=innerWidth<600?3:4;
-let all=[],cat="All",shown=PAGE,cur=-1,hls=null,favs=new Set(),view=[],guide={},mode="list";
-try{favs=new Set(JSON.parse(localStorage.getItem("fcl-favs2")||"[]"))}catch(e){}
-try{const s=localStorage.getItem("fcl-src3");if(s&&REMOTE[s])$("src").value=s;if(localStorage.getItem("fcl-mode")==="guide")mode="guide"}catch(e){}
+const MANAGE=location.hash==="#manage";
+let cfg=DEF,raw=[],all=[],view=[],cat="All",shown=PAGE,cur=null,hls=null,guide={},mode=ls.get("fcl-mode","list");
+let favs=new Set(ls.get("fcl-favs2",[])),scan=ls.get("fcl-scan",{}),draft=null,scanning=false;
 
 const norm=n=>String(n||"").replace(/\[.*?\]|\(.*?\)/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 const hm=m=>new Date(m*6e4).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
 const nowM=()=>Date.now()/6e4;
+const pl=()=>cfg.playlists.find(p=>p.key===$("src").value)||cfg.playlists[0];
+const isLocal=u=>!/^https?:/i.test(u);
 
 function parse(txt){const out=[];let m=null;
- for(const raw of txt.split(/\r?\n/)){const l=raw.trim();if(!l)continue;
-  if(l.startsWith("#EXTINF")){const at=k=>{const r=l.match(new RegExp(k+'="([^"]*)"'));return r?r[1]:""};
+ for(const r of txt.split(/\r?\n/)){const l=r.trim();if(!l)continue;
+  if(l.startsWith("#EXTINF")){const at=k=>{const x=l.match(new RegExp(k+'="([^"]*)"'));return x?x[1]:""};
    const name=l.slice(l.lastIndexOf(",")+1).trim(),id=at("tvg-id");
-   m={name,logo:at("tvg-logo"),id,key:id||"n:"+norm(name),cats:(at("group-title")||"Undefined").split(";").map(s=>s.trim()).filter(Boolean)}}
+   m={name,id,logo:at("tvg-logo"),key:id||"n:"+norm(name),orig:(at("group-title")||"Undefined").split(";").map(s=>s.trim()).filter(Boolean)}}
   else if(!l.startsWith("#")&&m){m.url=l;out.push(m);m=null}}
  return out}
 
-function progs(c){return guide[c.key]||[]}
-function nowNext(c){const t=nowM(),p=progs(c);const i=p.findIndex(x=>x[0]<=t&&t<x[1]);return i<0?[null,p.find(x=>x[0]>t)||null]:[p[i],p[i+1]||null]}
+function rules(){if(MANAGE&&draft)return draft;
+ const cat={};for(const [c,list] of Object.entries(cfg.my_categories||{}))for(const n of list)cat[n]=c;
+ return {hide:new Set(cfg.hide_channels||[]),hideCats:new Set(cfg.hide_categories||[]),cat,cats:Object.keys(cfg.my_categories||{})}}
+function apply(){const R=rules(),ren=cfg.rename_categories||{},secure=location.protocol==="https:";
+ for(const c of raw){c.http=secure&&cfg.hide_http_channels!==false&&c.url.startsWith("http:");
+  c.hidden=R.hide.has(c.name)||(c.id&&R.hide.has(c.id));
+  const base=c.orig.map(x=>ren[x]||x),kept=base.filter(x=>!R.hideCats.has(x));
+  const my=R.cat[c.name]||(c.id&&R.cat[c.id]);
+  c.inHiddenCat=!my&&base.length>0&&kept.length===0&&cfg.hide_channels_in_hidden_categories!==false;
+  const use=MANAGE?base:kept;
+  c.cats=my?(cfg.move_into_my_categories!==false?[my]:[my,...use]):(use.length?use:["Other"])}
+ const showHid=MANAGE&&$("showHidden").checked;
+ all=raw.filter(c=>!c.http&&(showHid||(!c.hidden&&!c.inHiddenCat)));
+ if(!all.find(c=>c.cats.includes(cat))&&!["All","Favourites"].includes(cat))cat="All"}
 
-function rail(){const counts={};all.forEach(c=>c.cats.forEach(k=>counts[k]=(counts[k]||0)+1));
- const keys=Object.keys(counts).sort((a,b)=>a==="Undefined"?1:b==="Undefined"?-1:a.localeCompare(b));
- const items=[["All",all.length],["Favourites",all.filter(c=>favs.has(c.url)).length],...keys.map(k=>[k,counts[k]])];
- $("rail").innerHTML=items.map(([k,n])=>`<button data-c="${esc(k)}" aria-current="${k===cat}">${esc(k)}<small>${n}</small></button>`).join("")}
+function progs(c){return guide[c.key]||[]}
+function nowNext(c){const t=nowM(),p=progs(c),i=p.findIndex(x=>x[0]<=t&&t<x[1]);return i<0?[null,p.find(x=>x[0]>t)||null]:[p[i],p[i+1]||null]}
+
+function catList(){const R=rules(),counts={};all.forEach(c=>c.cats.forEach(k=>counts[k]=(counts[k]||0)+1));
+ const mine=R.cats.filter(k=>counts[k]||MANAGE);
+ const rest=Object.keys(counts).filter(k=>!mine.includes(k)).sort((a,b)=>a==="Other"?1:b==="Other"?-1:a.localeCompare(b));
+ return {counts,mine,rest}}
+function rail(){const {counts,mine,rest}=catList(),R=rules();
+ const items=[["All",all.length,""],["Favourites",all.filter(c=>favs.has(c.url)).length,""],...mine.map(k=>[k,counts[k]||0,"mine"]),...rest.map(k=>[k,counts[k],R.hideCats.has(k)?"hid":""])];
+ $("rail").innerHTML=items.map(([k,n,cl])=>`<button class="${cl}" data-c="${esc(k)}" aria-current="${k===cat}"${cl==="hid"?' style="opacity:.5"':""}>${esc(k)}<small>${cl==="hid"?n+" · hidden":n}</small></button>`).join("")
+  +(MANAGE&&!["All","Favourites"].includes(cat)?`<button class="btn warn" id="togCat" style="margin-top:8px">${R.hideCats.has(cat)?"Show":"Hide"} category "${esc(cat)}"</button>`:"")}
 
 function filtered(){const q=$("q").value.trim().toLowerCase();
  return all.filter(c=>(cat==="All"||(cat==="Favourites"?favs.has(c.url):c.cats.includes(cat)))&&(!q||c.name.toLowerCase().includes(q)||(nowNext(c)[0]?.[2]||"").toLowerCase().includes(q)))}
 
 const logo=c=>`<span class="logo">${c.logo?`<img loading="lazy" alt="" src="${esc(c.logo)}" onerror="this.remove()">`:esc(c.name.slice(0,2))}</span>`;
 const more=()=>view.length>shown?`<button class="more" id="more">Show more (${view.length-shown} left)</button>`:"";
+function edCtl(c){const R=rules(),s=scan[c.url],my=R.cat[c.name]||"";
+ return `<span class="ed">${s?`<span class="pill ${s}">${s==="ok"?"Works":s==="dead"?"Dead":"Testing"}</span>`:""}<select data-mv="${raw.indexOf(c)}" aria-label="Category for ${esc(c.name)}"><option value="">${my?"Remove from "+esc(my):"Move to…"}</option>${R.cats.filter(k=>k!==my).map(k=>`<option>${esc(k)}</option>`).join("")}</select><button class="btn ${c.hidden?"pri":"warn"}" data-h="${raw.indexOf(c)}">${c.hidden?"Show":"Hide"}</button></span>`}
 
-function render(){view=filtered();const part=view.slice(0,shown);
- $("list").hidden=mode!=="list";$("epg").hidden=mode!=="guide";
- $("vList").setAttribute("aria-pressed",mode==="list");$("vGuide").setAttribute("aria-pressed",mode==="guide");
- if(!part.length){$("list").hidden=false;$("epg").hidden=true;$("list").innerHTML=`<div class="row"><span class="cn" style="color:var(--mute)">No channels here yet.</span></div>`;return}
- if(mode==="list"){const t=nowM();
-  $("list").innerHTML=part.map(c=>{const n=all.indexOf(c),[p,nx]=nowNext(c);
+function render(){view=filtered();const part=view.slice(0,shown),g=mode==="guide"&&!MANAGE;
+ $("list").hidden=g;$("epg").hidden=!g;
+ $("vList").setAttribute("aria-pressed",!g);$("vGuide").setAttribute("aria-pressed",g);
+ if(!part.length){$("list").hidden=false;$("epg").hidden=true;$("list").innerHTML=`<div class="row" style="cursor:default"><span class="cn"><small>No channels here.</small></span></div>`;return}
+ if(!g){const t=nowM();
+  $("list").innerHTML=part.map(c=>{const n=raw.indexOf(c),[p,nx]=nowNext(c);
    const sub=p?`<small>Now: ${esc(p[2])}</small><span class="mini"><i style="width:${((t-p[0])/(p[1]-p[0])*100).toFixed(0)}%"></i></span>`:`<small>${esc(c.cats.join(", "))}</small>`;
-   return `<div class="row" role="button" tabindex="0" data-i="${n}" aria-current="${n===cur}"><span class="num">${n+1}</span>${logo(c)}<span class="cn"><b>${esc(c.name)}</b>${sub}</span><span class="tag">${nx?`Next ${hm(nx[0])}`:""}</span><button class="fav" data-f="${n}" aria-pressed="${favs.has(c.url)}" aria-label="Favourite">★</button></div>`}).join("")+more()}
- else{const s0=Math.floor(nowM()/30)*30,s1=s0+SPAN,W=SPAN*PX;
+   return `<div class="row${c.hidden||c.inHiddenCat?" off":""}" role="button" tabindex="0" data-i="${n}" aria-current="${c===cur}"><span class="num">${all.indexOf(c)+1}</span>${logo(c)}<span class="cn"><b>${esc(c.name)}</b>${sub}</span>${MANAGE?edCtl(c):`<span class="tag">${nx?`Next ${hm(nx[0])}`:""}</span><button class="fav" data-f="${n}" aria-pressed="${favs.has(c.url)}" aria-label="Favourite">★</button>`}</div>`}).join("")+more()}
+ else{const s0=Math.floor(nowM()/30)*30,s1=s0+SPAN,W=SPAN*PX,t=nowM();
   let h=`<div class="trow"><div class="c0"></div><div class="tl" style="width:${W}px">`;
   for(let m=0;m<SPAN;m+=30)h+=`<span style="left:${m*PX}px">${hm(s0+m)}</span>`;
   h+=`</div></div>`;
-  part.forEach(c=>{const n=all.indexOf(c),p=progs(c).filter(x=>x[1]>s0&&x[0]<s1),t=nowM();
-   h+=`<div class="grow"><button class="c0" data-i="${n}" aria-current="${n===cur}">${logo(c)}<span>${esc(c.name)}</span></button><div class="tl" style="width:${W}px">`;
-   h+=p.length?p.map(x=>{const l=Math.max(0,(x[0]-s0)*PX),r=Math.min(W,(x[1]-s0)*PX);return `<button class="pg${x[0]<=t&&t<x[1]?" now":""}" data-i="${n}" style="left:${l+2}px;width:${Math.max(r-l-4,8)}px" title="${esc(x[3])}"><b>${esc(x[2])}</b><small>${hm(x[0])} – ${hm(x[1])}</small></button>`}).join("")
-    :`<button class="pg none" data-i="${n}" style="left:2px;width:${W-4}px">No guide information</button>`;
+  part.forEach(c=>{const n=raw.indexOf(c),p=progs(c).filter(x=>x[1]>s0&&x[0]<s1);
+   h+=`<div class="grow"><button class="c0" data-i="${n}" aria-current="${c===cur}">${logo(c)}<span>${esc(c.name)}</span></button><div class="tl" style="width:${W}px">`;
+   h+=p.length?p.map(x=>{const l=Math.max(0,(x[0]-s0)*PX),r=Math.min(W,(x[1]-s0)*PX);return `<button class="pg${x[0]<=t&&t<x[1]?" now":""}" data-i="${n}" style="left:${l+2}px;width:${Math.max(r-l-4,8)}px" title="${esc(x[3])}"><b>${esc(x[2])}</b><small>${hm(x[0])} – ${hm(x[1])}</small></button>`}).join(""):`<button class="pg none" data-i="${n}" style="left:2px;width:${W-4}px">No guide information</button>`;
    h+=`</div></div>`});
-  h+=`<div class="nowline" style="left:calc(${innerWidth<600?120:170}px + ${(nowM()-s0)*PX}px)"></div>`;
+  h+=`<div class="nowline" style="left:calc(${innerWidth<600?120:170}px + ${(t-s0)*PX}px)"></div>`;
   $("grid").innerHTML=h+more()}}
 
-function info(){if(cur<0)return;const c=all[cur],[p,nx]=nowNext(c),t=nowM();
- $("ctitle").textContent=p?p[2]:c.name;$("cmeta").textContent=`${cur+1} · ${c.name}`;
+function info(){if(!cur)return;const c=cur,[p,nx]=nowNext(c),t=nowM();
+ $("ctitle").textContent=p?p[2]:c.name;$("cmeta").textContent=c.name;
  $("ctime").textContent=p?`${hm(p[0])} – ${hm(p[1])} · ${Math.round(p[1]-t)} min left`:c.cats.join(", ");
  $("cprog").style.width=p?((t-p[0])/(p[1]-p[0])*100).toFixed(1)+"%":"0";
- $("cdesc").textContent=p&&p[3]?p[3]:/geo-blocked/i.test(c.name)?"This channel is geo-blocked, so it may only play in some countries.":/not 24\/7/i.test(c.name)?"This channel doesn't broadcast around the clock.":"Live stream from a public playlist.";
+ $("cdesc").textContent=p&&p[3]?p[3]:/geo-blocked/i.test(c.name)?"This channel is geo-blocked, so it may only play in some countries.":"Live stream.";
  $("cnext").innerHTML=nx?`Up next <strong>${esc(nx[2])}</strong> at ${hm(nx[0])}`:""}
 
 function msg(t){$("msg").textContent=t;$("msg").style.display=t?"grid":"none"}
-function play(i){if(i<0||i>=all.length)return;cur=i;const c=all[i],v=$("v");info();render();
- if(hls){hls.destroy();hls=null}
- v.removeAttribute("src");v.load();
- if(location.protocol==="https:"&&c.url.startsWith("http:")){msg("This channel only has an unsecured (http) link, so browsers block it. Try the next channel, or use TiviMate.");return}
- msg("Tuning…");
- const fail=()=>msg("This channel won't play in a browser right now. Try the next one.");
- if(window.Hls&&Hls.isSupported()&&!/\.(mp4)(\?|$)/i.test(c.url)){hls=new Hls({maxBufferLength:20});hls.loadSource(c.url);hls.attachMedia(v);
-  hls.on(Hls.Events.MANIFEST_PARSED,()=>{v.play().catch(()=>{});msg("")});
-  hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)fail()})}
- else{v.src=c.url;v.play().catch(()=>{})}
+const canNative=()=>{const v=document.createElement("video");return !!v.canPlayType("application/vnd.apple.mpegurl")};
+const isApple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+function play(c){if(!c)return;cur=c;document.body.classList.add("watching");info();render();
+ const v=$("v");if(hls){hls.destroy();hls=null}v.removeAttribute("src");v.load();msg("Tuning…");
+ const fail=()=>msg("This channel won't play right now. Try the next one.");
+ const native=()=>{v.src=c.url;v.play().catch(()=>{})};
+ if(isApple&&canNative())native();
+ else if(window.Hls&&Hls.isSupported()&&!/\.mp4(\?|$)/i.test(c.url)){hls=new Hls({maxBufferLength:20});hls.loadSource(c.url);hls.attachMedia(v);
+  hls.on(Hls.Events.MANIFEST_PARSED,()=>{v.play().catch(()=>{})});
+  hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal){if(canNative()){hls.destroy();hls=null;native()}else fail()}})}
+ else native();
  v.onplaying=()=>msg("");v.onerror=fail;
  clearTimeout(play.t);play.t=setTimeout(()=>{if(v.readyState<2&&$("msg").style.display!=="none")fail()},15000)}
 
-async function getText(local,remote){try{const r=await fetch(local,{cache:"no-cache"});if(r.ok)return await r.text()}catch(e){}const r=await fetch(remote);if(!r.ok)throw new Error(r.status);return r.text()}
+/* ---------- channel tester ---------- */
+function testOne(c){return new Promise(done=>{const v=document.createElement("video");v.muted=true;let h=null,fin=false;
+ const end=r=>{if(fin)return;fin=true;clearTimeout(to);try{h&&h.destroy()}catch(e){}v.removeAttribute("src");try{v.load()}catch(e){}done(r)};
+ const to=setTimeout(()=>end("dead"),12000);
+ if(window.Hls&&Hls.isSupported()&&!/\.mp4(\?|$)/i.test(c.url)){h=new Hls({maxBufferLength:4});h.on(Hls.Events.FRAG_LOADED,()=>end("ok"));h.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)end("dead")});h.loadSource(c.url);h.attachMedia(v)}
+ else{v.oncanplay=()=>end("ok");v.onerror=()=>end("dead");v.src=c.url;v.load()}})}
+async function runScan(){if(scanning){scanning=false;return}
+ scanning=true;$("scan").textContent="Stop testing";const list=view.slice();let i=0,done=0,dead=0;
+ const worker=async()=>{while(scanning&&i<list.length){const c=list[i++];scan[c.url]="testing";const r=await testOne(c);scan[c.url]=r;done++;if(r==="dead")dead++;
+  $("prog").textContent=`Tested ${done} of ${list.length} · ${dead} dead`;if(done%5===0){ls.set("fcl-scan",scan);render()}}};
+ await Promise.all([worker(),worker(),worker(),worker()]);
+ for(const k in scan)if(scan[k]==="testing")delete scan[k];
+ scanning=false;ls.set("fcl-scan",scan);$("scan").textContent="Test channels in view";render()}
 
-async function load(){const key=$("src").value;msg("Loading channels…");$("status").textContent="";guide={};
- try{localStorage.setItem("fcl-src3",key)}catch(e){}
- try{all=parse(await getText(`data/${key}.m3u`,REMOTE[key]));cat="All";shown=PAGE;cur=-1;rail();render();msg("Pick a channel to start watching.")}
+/* ---------- edit mode ---------- */
+function freshDraft(){const R=(()=>{const cat={};for(const [c,l] of Object.entries(cfg.my_categories||{}))for(const n of l)cat[n]=c;return cat})();
+ return {hide:new Set(cfg.hide_channels||[]),hideCats:new Set(cfg.hide_categories||[]),cat:R,cats:Object.keys(cfg.my_categories||{})}}
+function saveDraft(){ls.set("fcl-draft",{hide:[...draft.hide],hideCats:[...draft.hideCats],cat:draft.cat,cats:draft.cats})}
+function loadDraft(){const d=ls.get("fcl-draft",null);draft=d?{hide:new Set(d.hide),hideCats:new Set(d.hideCats),cat:d.cat||{},cats:d.cats||[]}:freshDraft()}
+function editsChanged(){saveDraft();apply();rail();render()}
+function buildConfig(){const my={};for(const k of draft.cats)my[k]=[];for(const [n,k] of Object.entries(draft.cat)){if(!my[k])my[k]=[];my[k].push(n)}
+ return JSON.stringify({...cfg,hide_channels:[...draft.hide].sort(),hide_categories:[...draft.hideCats].sort(),my_categories:my},null,2)}
+function editUrl(){const h=location.hostname;if(!h.endsWith(".github.io"))return "https://github.com";const user=h.split(".")[0],repo=location.pathname.split("/").filter(Boolean)[0]||h;return `https://github.com/${user}/${repo}/edit/main/config.json`}
+
+/* ---------- loading ---------- */
+async function getText(local,remote){if(local){try{const r=await fetch(local,{cache:"no-cache"});if(r.ok)return await r.text()}catch(e){}}
+ if(!remote)throw new Error("not found");const r=await fetch(remote);if(!r.ok)throw new Error(r.status);return r.text()}
+async function load(){const p=pl();msg("Loading channels…");$("status").textContent="";guide={};cur=null;document.body.classList.remove("watching");ls.set("fcl-src4",p.key);
+ try{raw=parse(await getText(`data/${p.key}.m3u`,isLocal(p.m3u)?p.m3u:p.m3u));cat="All";shown=PAGE;apply();rail();render();msg("Pick a channel to start watching.")}
  catch(e){msg("Couldn't load the playlist. Check your connection and try again.");$("status").textContent=String(e);return}
- let gtxt="No guide data yet. It appears after the first scheduled update.";
- try{const r=await fetch(`data/guide-${key}.json`,{cache:"no-cache"});if(r.ok){const g=await r.json();guide=g.ch||{};
-  const n=all.filter(c=>guide[c.key]).length;gtxt=`Guide for ${n} channels · updated ${new Date(g.generated*1000).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}`;render()}}catch(e){}
- $("status").textContent=`${all.length} channels in ${new Set(all.flatMap(c=>c.cats)).size} categories. ${gtxt}`}
+ let g="No guide yet. It appears after the next scheduled update.";
+ try{const r=await fetch(`data/guide-${p.key}.json`,{cache:"no-cache"});if(r.ok){const j=await r.json();guide=j.ch||{};const n=all.filter(c=>guide[c.key]).length;g=`Guide for ${n} channels · updated ${new Date(j.generated*1000).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}`;render()}}catch(e){}
+ $("status").textContent=`${all.length} channels. ${g}`}
 
-$("rail").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=b.dataset.c;shown=PAGE;rail();render()};
-const pick=e=>{const f=e.target.closest("[data-f]");if(f){const c=all[+f.dataset.f];favs.has(c.url)?favs.delete(c.url):favs.add(c.url);try{localStorage.setItem("fcl-favs2",JSON.stringify([...favs]))}catch(x){}rail();render();return}
+async function init(){try{const r=await fetch("config.json",{cache:"no-cache"});if(r.ok)cfg={...DEF,...await r.json()}}catch(e){}
+ document.title=cfg.site_name;$("sname").textContent=cfg.site_name;
+ $("src").innerHTML=cfg.playlists.map(p=>`<option value="${esc(p.key)}">${esc(p.name)}</option>`).join("");
+ const saved=ls.get("fcl-src4",null);$("src").value=cfg.playlists.some(p=>p.key===saved)?saved:(cfg.default_playlist||cfg.playlists[0].key);
+ if(cfg.playlists.length<2)$("src").hidden=true;
+ if(MANAGE){loadDraft();$("mbar").hidden=false;$("foot").textContent="Edit mode: hide channels, move them into your own categories, hide whole categories from the rail, then tap Copy settings. Only you see this page, at the #manage address."}
+ load()}
+
+/* ---------- events ---------- */
+$("rail").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.id==="togCat"){draft.hideCats.has(cat)?draft.hideCats.delete(cat):draft.hideCats.add(cat);editsChanged();return}
+ cat=b.dataset.c;shown=PAGE;rail();render()};
+const pick=e=>{if(e.target.closest("select"))return;
+ const h=e.target.closest("[data-h]");if(h){const c=raw[+h.dataset.h],k=c.name;draft.hide.has(k)||(c.id&&draft.hide.has(c.id))?(draft.hide.delete(k),c.id&&draft.hide.delete(c.id)):draft.hide.add(k);editsChanged();return}
+ const f=e.target.closest("[data-f]");if(f){const c=raw[+f.dataset.f];favs.has(c.url)?favs.delete(c.url):favs.add(c.url);ls.set("fcl-favs2",[...favs]);rail();render();return}
  if(e.target.id==="more"){shown+=PAGE;render();return}
- const r=e.target.closest("[data-i]");if(r){play(+r.dataset.i);window.scrollTo({top:0,behavior:"smooth"})}};
+ const r=e.target.closest("[data-i]");if(r){play(raw[+r.dataset.i]);window.scrollTo({top:0,behavior:"smooth"})}};
 $("list").onclick=pick;$("grid").onclick=pick;
-$("list").onkeydown=e=>{if(e.key==="Enter"){const r=e.target.closest("[data-i]");if(r)play(+r.dataset.i)}};
+$("list").onchange=e=>{const s=e.target.closest("[data-mv]");if(!s)return;const c=raw[+s.dataset.mv];if(s.value)draft.cat[c.name]=s.value;else delete draft.cat[c.name];editsChanged()};
+$("list").onkeydown=e=>{if(e.key==="Enter"&&!e.target.closest("button,select")){const r=e.target.closest("[data-i]");if(r)play(raw[+r.dataset.i])}};
 $("q").oninput=()=>{shown=PAGE;render()};
 $("src").onchange=load;
-const setMode=m=>{mode=m;try{localStorage.setItem("fcl-mode",m)}catch(e){}render()};
+const setMode=m=>{mode=m;ls.set("fcl-mode",m);render()};
 $("vList").onclick=()=>setMode("list");$("vGuide").onclick=()=>setMode("guide");
-const step=d=>{if(!view.length)return;let k=view.indexOf(all[cur]);k=k<0?0:(k+d+view.length)%view.length;play(all.indexOf(view[k]))};
+const step=d=>{if(!view.length)return;let k=view.indexOf(cur);k=k<0?0:(k+d+view.length)%view.length;play(view[k])};
 $("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
-addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowDown"){e.preventDefault();step(1)}if(e.key==="ArrowUp"){e.preventDefault();step(-1)}});
-const EPG={nam:"https://epg.kanya.io/us/guide.xml.gz",ca:"https://epg.kanya.io/us/guide.xml.gz",free:""};
-const IOS='<a class="store" href="https://apps.apple.com/ca/app/openiptv/id6761343400" target="_blank" rel="noopener">OpenIPTV for iPhone</a>';
-const AND='<a class="store" href="https://play.google.com/store/apps/details?id=studio.scillarium.ottnavigator" target="_blank" rel="noopener">OTT Navigator for Android</a>';
-function appPanel(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),and=/Android/.test(ua);
- $("stores").innerHTML=ios?IOS+AND.replace('class="store"','class="store alt"'):and?AND+IOS.replace('class="store"','class="store alt"'):IOS+AND;
- const k=$("src").value;$("lkM").textContent=new URL(`data/${k}.m3u`,location.href).href;
- $("lkE").textContent=EPG[k]||"Loads automatically from the playlist";$("lkEw").querySelector("button").hidden=!EPG[k]}
-$("appb").onclick=()=>{const p=$("appp");p.hidden=!p.hidden;$("appb").textContent=p.hidden?"Get the app":"Hide app info";if(!p.hidden){appPanel();p.scrollIntoView({behavior:"smooth",block:"start"})}};
-$("appp").onclick=async e=>{const b=e.target.closest("[data-copy]");if(!b)return;const t=$(b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t);b.textContent="Copied"}catch(x){const r=document.createRange();r.selectNodeContents($(b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selected"}setTimeout(()=>b.textContent="Copy",2500)};
-$("src").addEventListener("change",()=>{if(!$("appp").hidden)appPanel()});
+addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==="ArrowDown"){e.preventDefault();step(1)}if(e.key==="ArrowUp"){e.preventDefault();step(-1)}});
+$("fs").onclick=()=>{const s=$("screen"),v=$("v");try{if(s.requestFullscreen){s.requestFullscreen().catch(()=>v.webkitEnterFullscreen&&v.webkitEnterFullscreen())}else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()}catch(e){}};
+addEventListener("orientationchange",()=>setTimeout(()=>window.scrollTo(0,0),300));
 $("qrb").onclick=()=>{const u=location.href.split("#")[0];$("qr").innerHTML="";$("qrurl").textContent=u;
  try{new QRCode($("qr"),{text:u,width:240,height:240,correctLevel:QRCode.CorrectLevel.M})}catch(e){$("qr").textContent="QR library didn't load."}
  $("qrwrap").classList.add("on");$("app").style.display="none"};
 $("qrclose").onclick=()=>{$("qrwrap").classList.remove("on");$("app").style.display=""};
 $("print").onclick=()=>{try{window.print()}catch(e){}};
-setInterval(()=>{info();render()},6e4);
-load();
+$("scan").onclick=runScan;
+$("hideDead").onclick=()=>{let n=0;for(const c of raw)if(scan[c.url]==="dead"&&!draft.hide.has(c.name)){draft.hide.add(c.name);n++}$("prog").textContent=`Hid ${n} dead channels`;editsChanged()};
+$("showHidden").onchange=()=>{apply();rail();render()};
+$("addCat").onclick=()=>{const n=$("newCat").value.trim();if(!n){$("prog").textContent="Type a category name first";return}if(!draft.cats.includes(n))draft.cats.push(n);$("newCat").value="";$("prog").textContent=`Added "${n}". Use "Move to…" on any channel.`;editsChanged()};
+$("save").onclick=()=>{$("cfgout").value=buildConfig();$("editlink").href=editUrl();$("savebox").hidden=false;$("savebox").scrollIntoView({behavior:"smooth"})};
+$("copycfg").onclick=async()=>{try{await navigator.clipboard.writeText($("cfgout").value);$("copycfg").textContent="Copied"}catch(e){$("cfgout").select();$("copycfg").textContent="Selected, now copy"}setTimeout(()=>$("copycfg").textContent="Copy",2500)};
+$("closesave").onclick=()=>{$("savebox").hidden=true};
+$("reset").onclick=()=>{draft=freshDraft();saveDraft();$("prog").textContent="Edits undone";editsChanged()};
+setInterval(()=>{info();if(!scanning)render()},6e4);
+init();
 }
 </script>
 </body>

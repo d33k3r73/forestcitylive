@@ -1,32 +1,43 @@
-"""Builds data/guide-<key>.json and data/<key>.m3u for the Forest City Live page.
+"""Builds data/<key>.m3u and data/guide-<key>.json for the Forest City Live page.
 
-Runs on GitHub Actions every few hours. For each playlist it:
-  1. downloads the M3U and saves a copy next to the site (same-origin, no CORS trouble)
-  2. reads the EPG address from the playlist header (x-tvg-url / url-tvg)
-  3. streams the XMLTV guide, keeps only channels in the playlist and
-     programmes from 2 hours ago to 14 hours ahead, and writes compact JSON.
+Everything it does is controlled by config.json in the repository:
+  playlists   each with a key, a name, an "m3u" source and an "epg" list.
+              Sources can be web addresses or files in this repository
+              (for example "my/my-channels.m3u"). "auto" in the epg list means
+              "use the guide named in the playlist's first line".
+  hide_channels / hide_categories   channels left out of the guide, which keeps it small.
+  guide_hours, guide_descriptions   how much guide data to keep.
 
-Set LOCAL_DIR to test offline with local copies of the files.
+Runs on GitHub Actions every 3 hours, and whenever config.json changes.
+Set LOCAL_DIR to test offline with local copies of the web files.
 """
-import gzip, io, json, os, re, sys, time, urllib.request
+import gzip, json, os, re, sys, time, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
-PLAYLISTS = {
-    "nam": "https://iptv-org.github.io/iptv/regions/nam.m3u",
-    "ca": "https://iptv-org.github.io/iptv/countries/ca.m3u",
-    "free": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
-}
-BACK_H, AHEAD_H, DESC_LEN = 2, 14, 110
-OUT = os.path.join(os.path.dirname(__file__), "..", "data")
+ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
+OUT = os.path.join(ROOT, "data")
 LOCAL = os.environ.get("LOCAL_DIR")
+MAX_GUIDE_BYTES = 4_000_000  # above this, descriptions are dropped so phones load it quickly
+DESC_LEN = 110
 
 
-def fetch(url):
+def load_config():
+    with open(os.path.join(ROOT, "config.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def is_web(src):
+    return re.match(r"https?://", src or "", re.I) is not None
+
+
+def open_source(src):
+    if not is_web(src):
+        return open(os.path.join(ROOT, src), "rb")
     if LOCAL:
-        return open(os.path.join(LOCAL, os.path.basename(url.split("?")[0])), "rb")
-    req = urllib.request.Request(url, headers={"User-Agent": "forest-city-live-guide/1.0"})
-    return urllib.request.urlopen(req, timeout=120)
+        return open(os.path.join(LOCAL, os.path.basename(src.split("?")[0])), "rb")
+    req = urllib.request.Request(src, headers={"User-Agent": "forest-city-live-guide/2.0"})
+    return urllib.request.urlopen(req, timeout=180)
 
 
 def norm(name):
@@ -45,7 +56,12 @@ def parse_m3u(text):
     for m in re.finditer(r"#EXTINF[^\n]*", text):
         line = m.group(0)
         tid = re.search(r'tvg-id="([^"]*)"', line)
-        chans.append({"id": tid.group(1) if tid else "", "name": line.rsplit(",", 1)[-1].strip()})
+        grp = re.search(r'group-title="([^"]*)"', line)
+        chans.append({
+            "id": tid.group(1) if tid else "",
+            "name": line.rsplit(",", 1)[-1].strip(),
+            "cats": [c.strip() for c in (grp.group(1) if grp else "Undefined").split(";") if c.strip()],
+        })
     return epgs, chans
 
 
@@ -55,24 +71,43 @@ def key_for(ch):
 
 def xmltv_time(s):
     s = s.strip()
-    fmt = "%Y%m%d%H%M%S %z" if " " in s else "%Y%m%d%H%M%S"
-    dt = datetime.strptime(s if " " in s else s[:14], fmt)
-    return int(dt.timestamp())
+    if " " in s:
+        return int(datetime.strptime(s, "%Y%m%d%H%M%S %z").timestamp())
+    return int(datetime.strptime(s[:14], "%Y%m%d%H%M%S").timestamp())
 
 
-def build_guide(epg_urls, chans):
+def visible(chans, cfg):
+    """Channels the viewer will see, so the guide skips hidden ones."""
+    hide = set(cfg.get("hide_channels", []))
+    hide_cats = set(cfg.get("hide_categories", []))
+    rename = cfg.get("rename_categories", {})
+    mine = {n for lst in cfg.get("my_categories", {}).values() for n in lst}
+    drop_in_hidden = cfg.get("hide_channels_in_hidden_categories", True)
+    out = []
+    for c in chans:
+        if c["name"] in hide or (c["id"] and c["id"] in hide):
+            continue
+        cats = [rename.get(x, x) for x in c["cats"]]
+        if drop_in_hidden and c["name"] not in mine and cats and all(x in hide_cats for x in cats):
+            continue
+        out.append(c)
+    return out
+
+
+def build_guide(epg_srcs, chans, hours, with_desc):
     ids = {c["id"]: key_for(c) for c in chans if c["id"]}
     names = {}
     for c in chans:
         names.setdefault(norm(c["name"]), key_for(c))
     now = int(time.time())
-    lo, hi = now - BACK_H * 3600, now + AHEAD_H * 3600
-    out, epg_map = {}, {}
-    for url in epg_urls:
+    lo, hi = now - 2 * 3600, now + hours * 3600
+    out = {}
+    for src in epg_srcs:
+        epg_map = {}
         try:
-            raw = fetch(url)
-            stream = gzip.GzipFile(fileobj=raw) if url.endswith(".gz") else raw
-            for ev, el in ET.iterparse(stream, events=("end",)):
+            raw = open_source(src)
+            stream = gzip.GzipFile(fileobj=raw) if src.lower().endswith(".gz") else raw
+            for _, el in ET.iterparse(stream, events=("end",)):
                 if el.tag == "channel":
                     cid = el.get("id", "")
                     if cid in ids:
@@ -90,39 +125,58 @@ def build_guide(epg_urls, chans):
                         try:
                             s, e = xmltv_time(el.get("start")), xmltv_time(el.get("stop"))
                         except Exception:
-                            el.clear(); continue
+                            el.clear()
+                            continue
                         if e > lo and s < hi:
                             t = (el.findtext("title") or "").strip()
-                            d = (el.findtext("desc") or "").strip()
+                            d = (el.findtext("desc") or "").strip() if with_desc else ""
                             if len(d) > DESC_LEN:
                                 d = d[:DESC_LEN].rsplit(" ", 1)[0] + "…"
-                            out.setdefault(k, []).append([s // 60, e // 60, t, d])
+                            out.setdefault(k, {})[s] = [s // 60, e // 60, t, d]
                     el.clear()
+            print(f"    guide {src}: ok")
         except Exception as exc:
-            print(f"  guide {url} failed: {exc}", file=sys.stderr)
-    for k in out:
-        out[k].sort()
-    return out
+            print(f"    guide {src} failed: {exc}", file=sys.stderr)
+    return {k: [v[s] for s in sorted(v)] for k, v in out.items()}
 
 
 def main():
+    cfg = load_config()
     os.makedirs(OUT, exist_ok=True)
+    hours = int(cfg.get("guide_hours", 12))
+    want_desc = bool(cfg.get("guide_descriptions", True))
     summary = {}
-    for key, url in PLAYLISTS.items():
-        print(f"{key}: {url}")
+    for p in cfg.get("playlists", []):
+        key, src = p["key"], p["m3u"]
+        print(f"{key}: {src}")
         try:
-            text = fetch(url).read().decode("utf-8", "replace")
+            text = open_source(src).read().decode("utf-8", "replace")
         except Exception as exc:
             print(f"  playlist failed: {exc}", file=sys.stderr)
             continue
         with open(os.path.join(OUT, f"{key}.m3u"), "w", encoding="utf-8") as f:
             f.write(text)
-        epgs, chans = parse_m3u(text)
-        guide = build_guide(epgs, chans)
+        header_epgs, chans = parse_m3u(text)
+        epgs = []
+        for e in p.get("epg", ["auto"]):
+            epgs += header_epgs if e == "auto" else [e]
+        shown = visible(chans, cfg)
+        guide = build_guide(epgs, shown, hours, want_desc)
+        body = json.dumps({"generated": int(time.time()), "ch": guide}, separators=(",", ":"), ensure_ascii=False)
+        if len(body.encode()) > MAX_GUIDE_BYTES and want_desc:
+            for lst in guide.values():
+                for row in lst:
+                    row[3] = ""
+            body = json.dumps({"generated": int(time.time()), "ch": guide}, separators=(",", ":"), ensure_ascii=False)
         with open(os.path.join(OUT, f"guide-{key}.json"), "w", encoding="utf-8") as f:
-            json.dump({"generated": int(time.time()), "ch": guide}, f, separators=(",", ":"), ensure_ascii=False)
-        summary[key] = {"channels": len(chans), "with_guide": len(guide), "epg": epgs}
-        print(f"  {len(chans)} channels, {len(guide)} with guide data")
+            f.write(body)
+        summary[key] = {"channels": len(chans), "shown": len(shown), "with_guide": len(guide),
+                        "guide_mb": round(len(body.encode()) / 1e6, 2), "epg": epgs}
+        print(f"  {len(chans)} channels, {len(shown)} shown, {len(guide)} with guide, {summary[key]['guide_mb']} MB")
+    for name in os.listdir(OUT):
+        k = re.sub(r"^guide-|\.json$|\.m3u$", "", name)
+        if name != "summary.json" and k not in {p["key"] for p in cfg.get("playlists", [])}:
+            os.remove(os.path.join(OUT, name))
     with open(os.path.join(OUT, "summary.json"), "w") as f:
         json.dump(summary, f, indent=1)
 
