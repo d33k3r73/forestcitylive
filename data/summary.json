@@ -1,9 +1,9 @@
 {
  "sample": {
-  "channels": 1076,
-  "shown": 1076,
-  "with_guide": 165,
-  "guide_mb": 0.34,
+  "channels": 1692,
+  "shown": 1692,
+  "with_guide": 389,
+  "guide_mb": 0.85,
   "epg": [
    "https://epg.kanya.io/us/guide.xml.gz"
   ]
@@ -12,7 +12,7 @@
   "channels": 256,
   "shown": 256,
   "with_guide": 256,
-  "guide_mb": 0.8,
+  "guide_mb": 0.73,
   "epg": [
    "https://github.com/matthuisman/i.mjh.nz/raw/master/PlutoTV/ca.xml.gz"
   ]
@@ -21,7 +21,7 @@
   "channels": 1896,
   "shown": 1625,
   "with_guide": 452,
-  "guide_mb": 0.77,
+  "guide_mb": 0.76,
   "epg": [
    "https://epg.kanya.io/us/guide.xml.gz"
   ]
