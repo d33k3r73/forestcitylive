@@ -1,5 +1,6 @@
 {
   "site_name": "Forest City Live",
+  "relay_url": "https://pluto-relay.d33k3r73.workers.dev",
   "default_playlist": "sample",
   "playlists": [
     {
@@ -7,6 +8,13 @@
       "name": "Sample (Xtream style)",
       "m3u": "my/sample.m3u",
       "epg": ["auto"]
+    },
+    {
+      "key": "pluto",
+      "name": "Pluto TV Canada",
+      "m3u": "https://raw.githubusercontent.com/BuddyChewChew/pluto/main/pluto_ca.m3u",
+      "epg": ["auto"],
+      "relay": true
     },
     {
       "key": "nam",
