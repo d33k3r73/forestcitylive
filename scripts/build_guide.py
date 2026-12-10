@@ -1,16 +1,4 @@
-"""Builds data/<key>.m3u and data/guide-<key>.json for the Forest City Live page.
-
-Everything it does is controlled by config.json in the repository:
-  playlists   each with a key, a name, an "m3u" source and an "epg" list.
-              Sources can be web addresses or files in this repository
-              (for example "my/my-channels.m3u"). "auto" in the epg list means
-              "use the guide named in the playlist's first line".
-  hide_channels / hide_categories   channels left out of the guide, which keeps it small.
-  guide_hours, guide_descriptions   how much guide data to keep.
-
-Runs on GitHub Actions every 3 hours, and whenever config.json changes.
-Set LOCAL_DIR to test offline with local copies of the web files.
-"""
+"""Builds data/<key>.m3u and data/guide-<key>.json for the Forest City Live page."""
 import gzip, json, os, re, sys, time, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -18,7 +6,7 @@ from datetime import datetime
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 OUT = os.path.join(ROOT, "data")
 LOCAL = os.environ.get("LOCAL_DIR")
-MAX_GUIDE_BYTES = 4_000_000  # above this, descriptions are dropped so phones load it quickly
+MAX_GUIDE_BYTES = 4_000_000
 DESC_LEN = 110
 
 
@@ -77,7 +65,6 @@ def xmltv_time(s):
 
 
 def visible(chans, cfg):
-    """Channels the viewer will see, so the guide skips hidden ones."""
     hide = set(cfg.get("hide_channels", []))
     hide_cats = set(cfg.get("hide_categories", []))
     rename = cfg.get("rename_categories", {})
@@ -149,11 +136,40 @@ def main():
     for p in cfg.get("playlists", []):
         key, src = p["key"], p["m3u"]
         print(f"{key}: {src}")
+        text = ""
+        
+        # --- NEW XTREAM API FALLBACK LOGIC ---
         try:
+            # First, try the normal M3U link
             text = open_source(src).read().decode("utf-8", "replace")
+            if not text.startswith("#EXTM3U"):
+                raise Exception("Not a valid M3U file (Blocked by provider?)")
         except Exception as exc:
-            print(f"  playlist failed: {exc}", file=sys.stderr)
-            continue
+            print(f"  playlist failed ({exc}). Trying Xtream API...")
+            if "api" in p:
+                try:
+                    api = p["api"]
+                    api_url = f"{api['url']}/player_api.php?username={api['user']}&password={api['pass']}&action=get_live_streams"
+                    req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
+                    with urllib.request.urlopen(req, timeout=180) as response:
+                        streams = json.loads(response.read().decode("utf-8"))
+                    
+                    text = "#EXTM3U\n"
+                    for s in streams:
+                        name = s.get("name", "Unknown")
+                        stream_id = s.get("stream_id")
+                        cat_id = s.get("category_id", "")
+                        icon = s.get("stream_icon", "")
+                        text += f'#EXTINF:-1 tvg-id="{stream_id}" tvg-logo="{icon}" group-title="Live TV",{name}\n'
+                        text += f'/live/{api["user"]}/{api["pass"]}/{stream_id}.ts\n'
+                    print(f"  Successfully pulled {len(streams)} channels via API.")
+                except Exception as api_exc:
+                    print(f"  API failed too: {api_exc}", file=sys.stderr)
+                    continue
+            else:
+                continue
+        # -------------------------------------
+
         merged_epgs = []
         for m in p.get("merge", []):
             try:
