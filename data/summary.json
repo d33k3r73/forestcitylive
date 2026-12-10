@@ -1,35 +1,27 @@
 {
  "sample": {
-  "channels": 1692,
-  "shown": 1692,
-  "with_guide": 389,
-  "guide_mb": 0.85,
+  "channels": 1948,
+  "shown": 1948,
+  "with_guide": 645,
+  "guide_mb": 1.67,
   "epg": [
-   "https://epg.kanya.io/us/guide.xml.gz"
-  ]
- },
- "pluto": {
-  "channels": 256,
-  "shown": 256,
-  "with_guide": 256,
-  "guide_mb": 0.73,
-  "epg": [
+   "https://epg.kanya.io/us/guide.xml.gz",
    "https://github.com/matthuisman/i.mjh.nz/raw/master/PlutoTV/ca.xml.gz"
   ]
  },
  "nam": {
   "channels": 1896,
-  "shown": 1625,
-  "with_guide": 452,
-  "guide_mb": 0.76,
+  "shown": 1896,
+  "with_guide": 477,
+  "guide_mb": 0.78,
   "epg": [
    "https://epg.kanya.io/us/guide.xml.gz"
   ]
  },
  "ca": {
   "channels": 258,
-  "shown": 203,
-  "with_guide": 21,
+  "shown": 258,
+  "with_guide": 22,
   "guide_mb": 0.04,
   "epg": [
    "https://epg.kanya.io/us/guide.xml.gz"
