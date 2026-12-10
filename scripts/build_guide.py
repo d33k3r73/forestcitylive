@@ -128,7 +128,6 @@ def main():
         print(f"{key}: {src}")
         text = ""
         
-        # XTREAM API LOGIC - Builds direct HTTP links!
         if "api" in p:
             try:
                 api = p["api"]
@@ -142,7 +141,6 @@ def main():
                     name = s.get("name", "Unknown")
                     stream_id = s.get("stream_id")
                     icon = s.get("stream_icon", "")
-                    # Full URL directly to the provider
                     text += f'#EXTINF:-1 tvg-id="{stream_id}" tvg-logo="{icon}" group-title="Live TV",{name}\n'
                     text += f'{api["url"]}/live/{api["user"]}/{api["pass"]}/{stream_id}.m3u8\n'
                 print(f"  Successfully pulled {len(streams)} channels via API.")
