@@ -1,9 +1,16 @@
 {
+ "myiptv": {
+  "channels": 19223,
+  "shown": 19223,
+  "with_guide": 0,
+  "guide_mb": 0.0,
+  "epg": []
+ },
  "sample": {
   "channels": 1990,
   "shown": 1990,
   "with_guide": 646,
-  "guide_mb": 1.9,
+  "guide_mb": 1.93,
   "epg": [
    "https://epg.kanya.io/us/guide.xml.gz",
    "https://github.com/matthuisman/i.mjh.nz/raw/master/PlutoTV/ca.xml.gz"
