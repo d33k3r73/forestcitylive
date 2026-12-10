@@ -6,7 +6,7 @@
   ],
   "default_playlist": "myiptv",
   "playlists": [
-       {
+    {
       "key": "myiptv",
       "name": "My IPTV",
       "m3u": "http://wd.business-cloud-8.ru/get.php?username=8b7725694e67&password=30ff7e2a57&type=m3u_plus&output=m3u8",
@@ -19,7 +19,7 @@
         "user": "8b7725694e67",
         "pass": "30ff7e2a57"
       }
-    }
+    },
     {
       "key": "sample",
       "name": "All channels",
