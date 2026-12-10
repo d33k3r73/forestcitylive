@@ -209,7 +209,15 @@ const nowM=()=>Date.now()/6e4;
 const pl=()=>cfg.playlists.find(p=>p.key===$("src").value)||cfg.playlists[0];
 const isLocal=u=>!/^https?:/i.test(u);
 const relayHost=u=>{try{return (cfg.relay_hosts||["pluto.tv"]).some(h=>{const x=new URL(u).hostname;return x===h||x.endsWith("."+h)})}catch(e){return false}};
-const streamUrl=c=>{const p=pl();return cfg.relay_url&&((p&&p.relay)||relayHost(c.url))?cfg.relay_url.replace(/\/+$/,"")+"/?url="+encodeURIComponent(c.url):c.url};
+const streamUrl=c=>{
+  const p=pl();
+  // If the playlist has "relay": true in config.json, OR it's a Pluto host, use the relay.
+  const useRelay = (p && p.relay) || relayHost(c.url);
+  if (cfg.relay_url && useRelay) {
+    return cfg.relay_url.replace(/\/+$/,"") + "/?url=" + encodeURIComponent(c.url);
+  }
+  return c.url;
+};
 
 function parse(txt){const out=[];let m=null;
  for(const r of txt.split(/\r?\n/)){const l=r.trim();if(!l)continue;
