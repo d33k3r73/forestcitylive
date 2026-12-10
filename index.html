@@ -208,6 +208,7 @@ const hm=m=>new Date(m*6e4).toLocaleTimeString([],{hour:"numeric",minute:"2-digi
 const nowM=()=>Date.now()/6e4;
 const pl=()=>cfg.playlists.find(p=>p.key===$("src").value)||cfg.playlists[0];
 const isLocal=u=>!/^https?:/i.test(u);
+const streamUrl=c=>{const p=pl();return p&&p.relay&&cfg.relay_url?cfg.relay_url.replace(/\/+$/,"")+"/?url="+encodeURIComponent(c.url):c.url};
 
 function parse(txt){const out=[];let m=null;
  for(const r of txt.split(/\r?\n/)){const l=r.trim();if(!l)continue;
@@ -284,9 +285,9 @@ const isApple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(na
 function play(c){if(!c)return;cur=c;document.body.classList.add("watching");info();render();
  const v=$("v");if(hls){hls.destroy();hls=null}v.removeAttribute("src");v.load();msg("Tuning…");
  const fail=()=>msg("This channel won't play right now. Try the next one.");
- const native=()=>{v.src=c.url;v.play().catch(()=>{})};
+ const su=streamUrl(c);const native=()=>{v.src=su;v.play().catch(()=>{})};
  if(isApple&&canNative())native();
- else if(window.Hls&&Hls.isSupported()&&!/\.mp4(\?|$)/i.test(c.url)){hls=new Hls({maxBufferLength:20});hls.loadSource(c.url);hls.attachMedia(v);
+ else if(window.Hls&&Hls.isSupported()&&!/\.mp4(\?|$)/i.test(c.url)){hls=new Hls({maxBufferLength:20});hls.loadSource(su);hls.attachMedia(v);
   hls.on(Hls.Events.MANIFEST_PARSED,()=>{v.play().catch(()=>{})});
   hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal){if(canNative()){hls.destroy();hls=null;native()}else fail()}})}
  else native();
@@ -297,8 +298,8 @@ function play(c){if(!c)return;cur=c;document.body.classList.add("watching");info
 function testOne(c){return new Promise(done=>{const v=document.createElement("video");v.muted=true;let h=null,fin=false;
  const end=r=>{if(fin)return;fin=true;clearTimeout(to);try{h&&h.destroy()}catch(e){}v.removeAttribute("src");try{v.load()}catch(e){}done(r)};
  const to=setTimeout(()=>end("dead"),12000);
- if(window.Hls&&Hls.isSupported()&&!/\.mp4(\?|$)/i.test(c.url)){h=new Hls({maxBufferLength:4});h.on(Hls.Events.FRAG_LOADED,()=>end("ok"));h.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)end("dead")});h.loadSource(c.url);h.attachMedia(v)}
- else{v.oncanplay=()=>end("ok");v.onerror=()=>end("dead");v.src=c.url;v.load()}})}
+ if(window.Hls&&Hls.isSupported()&&!/\.mp4(\?|$)/i.test(c.url)){h=new Hls({maxBufferLength:4});h.on(Hls.Events.FRAG_LOADED,()=>end("ok"));h.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)end("dead")});h.loadSource(streamUrl(c));h.attachMedia(v)}
+ else{v.oncanplay=()=>end("ok");v.onerror=()=>end("dead");v.src=streamUrl(c);v.load()}})}
 async function runScan(){if(scanning){scanning=false;return}
  scanning=true;$("scan").textContent="Stop testing";const list=view.slice();let i=0,done=0,dead=0;
  const worker=async()=>{while(scanning&&i<list.length){const c=list[i++];scan[c.url]="testing";const r=await testOne(c);scan[c.url]=r;done++;if(r==="dead")dead++;
