@@ -13,7 +13,7 @@
       "epg": [
         "auto"
       ],
-      "relay": true,
+      "relay": false,
       "api": {
         "url": "http://wd.business-cloud-8.ru",
         "user": "8b7725694e67",
