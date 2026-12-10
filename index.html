@@ -304,7 +304,7 @@ async function runScan(){if(scanning){scanning=false;return}
  scanning=true;$("scan").textContent="Stop testing";const list=view.slice();let i=0,done=0,dead=0;
  const worker=async()=>{while(scanning&&i<list.length){const c=list[i++];scan[c.url]="testing";const r=await testOne(c);scan[c.url]=r;done++;if(r==="dead")dead++;
   $("prog").textContent=`Tested ${done} of ${list.length} · ${dead} dead`;if(done%5===0){ls.set("fcl-scan",scan);render()}}};
- await Promise.all([worker(),worker(),worker(),worker()]);
+ await Promise.all(Array.from({length:pl().relay?1:4},worker));
  for(const k in scan)if(scan[k]==="testing")delete scan[k];
  scanning=false;ls.set("fcl-scan",scan);$("scan").textContent="Test channels in view";render()}
 
