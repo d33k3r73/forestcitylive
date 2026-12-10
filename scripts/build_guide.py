@@ -138,9 +138,8 @@ def main():
         print(f"{key}: {src}")
         text = ""
         
-        # --- NEW XTREAM API FALLBACK LOGIC ---
+        # --- XTREAM API FALLBACK LOGIC ---
         try:
-            # First, try the normal M3U link
             text = open_source(src).read().decode("utf-8", "replace")
             if not text.startswith("#EXTM3U"):
                 raise Exception("Not a valid M3U file (Blocked by provider?)")
@@ -158,10 +157,10 @@ def main():
                     for s in streams:
                         name = s.get("name", "Unknown")
                         stream_id = s.get("stream_id")
-                        cat_id = s.get("category_id", "")
                         icon = s.get("stream_icon", "")
+                        # WE CHANGED .ts TO .m3u8 HERE
                         text += f'#EXTINF:-1 tvg-id="{stream_id}" tvg-logo="{icon}" group-title="Live TV",{name}\n'
-                        text += f'/live/{api["user"]}/{api["pass"]}/{stream_id}.ts\n'
+                        text += f'/live/{api["user"]}/{api["pass"]}/{stream_id}.m3u8\n'
                     print(f"  Successfully pulled {len(streams)} channels via API.")
                 except Exception as api_exc:
                     print(f"  API failed too: {api_exc}", file=sys.stderr)
