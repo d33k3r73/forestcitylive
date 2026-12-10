@@ -154,12 +154,32 @@ def main():
         except Exception as exc:
             print(f"  playlist failed: {exc}", file=sys.stderr)
             continue
+        merged_epgs = []
+        for m in p.get("merge", []):
+            try:
+                extra = open_source(m["m3u"]).read().decode("utf-8", "replace")
+            except Exception as exc:
+                print(f"  merge {m['m3u']} failed: {exc}", file=sys.stderr)
+                continue
+            mh, _ = parse_m3u(extra)
+            merged_epgs += mh if "auto" in m.get("epg", ["auto"]) else []
+            merged_epgs += [e for e in m.get("epg", []) if e != "auto"]
+            prefix, upper = m.get("group_prefix", ""), m.get("uppercase", False)
+            def regroup(match):
+                g = match.group(1) or "Other"
+                g = g.upper() if upper else g
+                return f'group-title="{prefix}{g}"'
+            body = re.sub(r"^#EXTM3U[^\n]*\n?", "", extra.lstrip("﻿"))
+            body = re.sub(r'group-title="([^"]*)"', regroup, body)
+            text = text.rstrip("\n") + "\n" + body.strip("\n") + "\n"
+            print(f"  merged {m['m3u']}")
         with open(os.path.join(OUT, f"{key}.m3u"), "w", encoding="utf-8") as f:
             f.write(text)
         header_epgs, chans = parse_m3u(text)
         epgs = []
         for e in p.get("epg", ["auto"]):
             epgs += header_epgs if e == "auto" else [e]
+        epgs += [e for e in merged_epgs if e not in epgs]
         shown = visible(chans, cfg)
         guide = build_guide(epgs, shown, hours, want_desc)
         body = json.dumps({"generated": int(time.time()), "ch": guide}, separators=(",", ":"), ensure_ascii=False)

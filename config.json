@@ -1,47 +1,102 @@
 {
   "site_name": "Forest City Live",
   "relay_url": "https://pluto-relay.d33k3r73.workers.dev",
+  "relay_hosts": [
+    "pluto.tv"
+  ],
   "default_playlist": "sample",
   "playlists": [
     {
       "key": "sample",
-      "name": "Sample (Xtream style)",
+      "name": "All channels",
       "m3u": "my/sample.m3u",
-      "epg": ["auto"]
-    },
-    {
-      "key": "pluto",
-      "name": "Pluto TV Canada",
-      "m3u": "https://raw.githubusercontent.com/BuddyChewChew/pluto/main/pluto_ca.m3u",
-      "epg": ["auto"],
-      "relay": true
+      "epg": [
+        "auto"
+      ],
+      "merge": [
+        {
+          "m3u": "https://raw.githubusercontent.com/BuddyChewChew/pluto/main/pluto_ca.m3u",
+          "group_prefix": "PLUTO | ",
+          "uppercase": true,
+          "epg": [
+            "auto"
+          ]
+        }
+      ]
     },
     {
       "key": "nam",
-      "name": "North America",
+      "name": "North America (iptv-org)",
       "m3u": "https://iptv-org.github.io/iptv/regions/nam.m3u",
-      "epg": ["auto"]
+      "epg": [
+        "auto"
+      ]
     },
     {
       "key": "ca",
-      "name": "Canada",
+      "name": "Canada (iptv-org)",
       "m3u": "https://iptv-org.github.io/iptv/countries/ca.m3u",
-      "epg": ["auto"]
+      "epg": [
+        "auto"
+      ]
     },
     {
       "key": "free",
-      "name": "Official free TV",
+      "name": "Free-TV list",
       "m3u": "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8",
-      "epg": ["auto"]
+      "epg": [
+        "auto"
+      ]
     }
+  ],
+  "category_order": [
+    "US NEWS",
+    "US ENTERTAINMENT",
+    "US DOCUMENTARY",
+    "US SPORTS",
+    "US MOVIES",
+    "US KIDS",
+    "US LIFESTYLE",
+    "US ABC SECTION",
+    "US CBS SECTION",
+    "US NBC SECTION",
+    "US FOX SECTION",
+    "US CW/MY/PBS SECTION",
+    "US LOCAL NEWS",
+    "US LOCAL & COMMUNITY",
+    "US/PR/DR/SPANISH",
+    "TELEMUNDO/UNIVISION/ESTRELLA",
+    "CAN NEWS",
+    "CAN ENTERTAINMENT",
+    "CAN DOCUMENTARY",
+    "CAN SPORTS",
+    "CAN MOVIES",
+    "CAN KIDS",
+    "FRENCH CANADA",
+    "UK",
+    "WORLD",
+    "MUSIC",
+    "24/7 ACTION",
+    "24/7 CLASSICS",
+    "24/7 COMEDY",
+    "24/7 CRIME/THRILLER",
+    "24/7 DRAMA",
+    "24/7 GAME SHOWS",
+    "24/7 HORROR",
+    "24/7 REALITY",
+    "24/7 SCI-FI",
+    "24/7 WESTERNS",
+    "*",
+    "MOVIES ON DEMAND",
+    "RELIGIOUS",
+    "US GOVERNMENT & COMMUNITY",
+    "OTHER"
   ],
   "hide_http_channels": true,
   "hide_channels": [],
-  "hide_categories": ["Undefined", "Legislative", "Shop"],
+  "hide_categories": [],
   "hide_channels_in_hidden_categories": true,
-  "rename_categories": {
-    "General": "Local stations"
-  },
+  "rename_categories": {},
   "my_categories": {},
   "move_into_my_categories": true,
   "guide_hours": 12,

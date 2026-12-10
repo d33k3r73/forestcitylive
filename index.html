@@ -208,7 +208,8 @@ const hm=m=>new Date(m*6e4).toLocaleTimeString([],{hour:"numeric",minute:"2-digi
 const nowM=()=>Date.now()/6e4;
 const pl=()=>cfg.playlists.find(p=>p.key===$("src").value)||cfg.playlists[0];
 const isLocal=u=>!/^https?:/i.test(u);
-const streamUrl=c=>{const p=pl();return p&&p.relay&&cfg.relay_url?cfg.relay_url.replace(/\/+$/,"")+"/?url="+encodeURIComponent(c.url):c.url};
+const relayHost=u=>{try{return (cfg.relay_hosts||["pluto.tv"]).some(h=>{const x=new URL(u).hostname;return x===h||x.endsWith("."+h)})}catch(e){return false}};
+const streamUrl=c=>{const p=pl();return cfg.relay_url&&((p&&p.relay)||relayHost(c.url))?cfg.relay_url.replace(/\/+$/,"")+"/?url="+encodeURIComponent(c.url):c.url};
 
 function parse(txt){const out=[];let m=null;
  for(const r of txt.split(/\r?\n/)){const l=r.trim();if(!l)continue;
@@ -238,7 +239,8 @@ function nowNext(c){const t=nowM(),p=progs(c),i=p.findIndex(x=>x[0]<=t&&t<x[1]);
 
 function catList(){const R=rules(),counts={};all.forEach(c=>c.cats.forEach(k=>counts[k]=(counts[k]||0)+1));
  const mine=R.cats.filter(k=>counts[k]||MANAGE);
- const rest=Object.keys(counts).filter(k=>!mine.includes(k)).sort((a,b)=>a==="Other"?1:b==="Other"?-1:a.localeCompare(b));
+ const ord=cfg.category_order||[],star=ord.indexOf("*")<0?ord.length:ord.indexOf("*"),rank=k=>{const i=ord.indexOf(k);return i<0?star:i};
+ const rest=Object.keys(counts).filter(k=>!mine.includes(k)).sort((a,b)=>(rank(a)-rank(b))||(a==="Other"?1:b==="Other"?-1:a.localeCompare(b)));
  return {counts,mine,rest}}
 function rail(){const {counts,mine,rest}=catList(),R=rules();
  const items=[["All",all.length,""],["Favourites",all.filter(c=>favs.has(c.url)).length,""],...mine.map(k=>[k,counts[k]||0,"mine"]),...rest.map(k=>[k,counts[k],R.hideCats.has(k)?"hid":""])];
@@ -304,7 +306,7 @@ async function runScan(){if(scanning){scanning=false;return}
  scanning=true;$("scan").textContent="Stop testing";const list=view.slice();let i=0,done=0,dead=0;
  const worker=async()=>{while(scanning&&i<list.length){const c=list[i++];scan[c.url]="testing";const r=await testOne(c);scan[c.url]=r;done++;if(r==="dead")dead++;
   $("prog").textContent=`Tested ${done} of ${list.length} · ${dead} dead`;if(done%5===0){ls.set("fcl-scan",scan);render()}}};
- await Promise.all(Array.from({length:pl().relay?1:4},worker));
+ await Promise.all(Array.from({length:(pl().relay||list.some(c=>relayHost(c.url)))?1:4},worker));
  for(const k in scan)if(scan[k]==="testing")delete scan[k];
  scanning=false;ls.set("fcl-scan",scan);$("scan").textContent="Test channels in view";render()}
 
