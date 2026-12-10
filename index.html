@@ -119,6 +119,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .nx{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}.nx strong{color:var(--ink);font-weight:500}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
 @media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.info h2{font-size:20px}}
+/* Phone turned sideways while watching: the player fills the screen */
 @media (orientation:landscape) and (max-height:560px){
   body.watching{overflow:hidden}
   body.watching .screen{position:fixed;inset:0;z-index:100;border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;height:100dvh}
@@ -231,4 +232,161 @@ function rules(){if(MANAGE&&draft)return draft;
 function apply(){const R=rules(),ren=cfg.rename_categories||{},secure=location.protocol==="https:";
  for(const c of raw){c.http=secure&&cfg.hide_http_channels!==false&&c.url.startsWith("http:");
   c.hidden=R.hide.has(c.name)||(c.id&&R.hide.has(c.id));
-  const
+  const base=c.orig.map(x=>ren[x]||x),kept=base.filter(x=>!R.hideCats.has(x));
+  const my=R.cat[c.name]||(c.id&&R.cat[c.id]);
+  c.inHiddenCat=!my&&base.length>0&&kept.length===0&&cfg.hide_channels_in_hidden_categories!==false;
+  const use=MANAGE?base:kept;
+  c.cats=my?(cfg.move_into_my_categories!==false?[my]:[my,...use]):(use.length?use:["Other"])}
+ const showHid=MANAGE&&$("showHidden").checked;
+ all=raw.filter(c=>!c.http&&(showHid||(!c.hidden&&!c.inHiddenCat)));
+ if(cfg.sort_by_country!==false){const R={CA:0,US:1,UK:2},rk=c=>{const k=(c.ctry||guessCtry(c.name)).toUpperCase();return k in R?R[k]:3};all.forEach((c,i)=>c._i=i);all.sort((x,y)=>rk(x)-rk(y)||x.name.localeCompare(y.name,undefined,{sensitivity:"base"}))}
+ if(!all.find(c=>c.cats.includes(cat))&&!["All","Favourites"].includes(cat))cat="All"}
+
+function guessCtry(n){if(/\b(cbc|ctv|global news|citytv|tsn|sportsnet|ici|noovo|tva|canad|corner gas|murdoch|heartland|weather network|omni|cp24)\b/i.test(n))return "CA";if(/\b(bbc|itv|channel 4|sky|uk|gb news|britbox)\b/i.test(n))return "UK";return "US"}
+function progs(c){return guide[c.key]||[]}
+function nowNext(c){const t=nowM(),p=progs(c),i=p.findIndex(x=>x[0]<=t&&t<x[1]);return i<0?[null,p.find(x=>x[0]>t)||null]:[p[i],p[i+1]||null]}
+
+function catList(){const R=rules(),counts={};all.forEach(c=>c.cats.forEach(k=>counts[k]=(counts[k]||0)+1));
+ const mine=R.cats.filter(k=>counts[k]||MANAGE);
+ const ord=cfg.category_order||[],star=ord.indexOf("*")<0?ord.length:ord.indexOf("*"),rank=k=>{const i=ord.indexOf(k);return i<0?star:i};
+ const rest=Object.keys(counts).filter(k=>!mine.includes(k)).sort((a,b)=>(rank(a)-rank(b))||(a==="Other"?1:b==="Other"?-1:a.localeCompare(b)));
+ return {counts,mine,rest}}
+function rail(){const {counts,mine,rest}=catList(),R=rules();
+ const items=[["All",all.length,""],["Favourites",all.filter(c=>favs.has(c.url)).length,""],...mine.map(k=>[k,counts[k]||0,"mine"]),...rest.map(k=>[k,counts[k],R.hideCats.has(k)?"hid":""])];
+ $("rail").innerHTML=items.map(([k,n,cl])=>`<button class="${cl}" data-c="${esc(k)}" aria-current="${k===cat}"${cl==="hid"?' style="opacity:.5"':""}>${esc(k)}<small>${cl==="hid"?n+" · hidden":n}</small></button>`).join("")
+  +(MANAGE&&!["All","Favourites"].includes(cat)?`<button class="btn warn" id="togCat" style="margin-top:8px">${R.hideCats.has(cat)?"Show":"Hide"} category "${esc(cat)}"</button>`:"")}
+
+function filtered(){const q=$("q").value.trim().toLowerCase();
+ return all.filter(c=>(cat==="All"||(cat==="Favourites"?favs.has(c.url):c.cats.includes(cat)))&&(!q||c.name.toLowerCase().includes(q)||(nowNext(c)[0]?.[2]||"").toLowerCase().includes(q)))}
+
+const logo=c=>`<span class="logo">${c.logo?`<img loading="lazy" alt="" src="${esc(c.logo)}" onerror="this.remove()">`:esc(c.name.slice(0,2))}</span>`;
+const more=()=>view.length>shown?`<button class="more" id="more">Show more (${view.length-shown} left)</button>`:"";
+function edCtl(c){const R=rules(),s=scan[c.url],my=R.cat[c.name]||"";
+ return `<span class="ed">${s?`<span class="pill ${s}">${s==="ok"?"Works":s==="dead"?"Dead":"Testing"}</span>`:""}<select data-mv="${raw.indexOf(c)}" aria-label="Category for ${esc(c.name)}"><option value="">${my?"Remove from "+esc(my):"Move to…"}</option>${R.cats.filter(k=>k!==my).map(k=>`<option>${esc(k)}</option>`).join("")}</select><button class="btn ${c.hidden?"pri":"warn"}" data-h="${raw.indexOf(c)}">${c.hidden?"Show":"Hide"}</button></span>`}
+
+function render(){view=filtered();const part=view.slice(0,shown),g=mode==="guide"&&!MANAGE;
+ $("list").hidden=g;$("epg").hidden=!g;
+ $("vList").setAttribute("aria-pressed",!g);$("vGuide").setAttribute("aria-pressed",g);
+ if(!part.length){$("list").hidden=false;$("epg").hidden=true;$("list").innerHTML=`<div class="row" style="cursor:default"><span class="cn"><small>No channels here.</small></span></div>`;return}
+ if(!g){const t=nowM();
+  $("list").innerHTML=part.map(c=>{const n=raw.indexOf(c),[p,nx]=nowNext(c);
+   const sub=p?`<small>Now: ${esc(p[2])}</small><span class="mini"><i style="width:${((t-p[0])/(p[1]-p[0])*100).toFixed(0)}%"></i></span>`:`<small>${esc(c.cats.join(", "))}</small>`;
+   return `<div class="row${c.hidden||c.inHiddenCat?" off":""}" role="button" tabindex="0" data-i="${n}" aria-current="${c===cur}"><span class="num">${all.indexOf(c)+1}</span>${logo(c)}<span class="cn"><b>${esc(c.name)}</b>${sub}</span>${MANAGE?edCtl(c):`<span class="tag">${nx?`Next ${hm(nx[0])}`:""}</span><button class="fav" data-f="${n}" aria-pressed="${favs.has(c.url)}" aria-label="Favourite">★</button>`}</div>`}).join("")+more()}
+ else{const s0=Math.floor(nowM()/30)*30,s1=s0+SPAN,W=SPAN*PX,t=nowM();
+  let h=`<div class="trow"><div class="c0"></div><div class="tl" style="width:${W}px">`;
+  for(let m=0;m<SPAN;m+=30)h+=`<span style="left:${m*PX}px">${hm(s0+m)}</span>`;
+  h+=`</div></div>`;
+  part.forEach(c=>{const n=raw.indexOf(c),p=progs(c).filter(x=>x[1]>s0&&x[0]<s1);
+   h+=`<div class="grow"><button class="c0" data-i="${n}" aria-current="${c===cur}">${logo(c)}<span>${esc(c.name)}</span></button><div class="tl" style="width:${W}px">`;
+   h+=p.length?p.map(x=>{const l=Math.max(0,(x[0]-s0)*PX),r=Math.min(W,(x[1]-s0)*PX);return `<button class="pg${x[0]<=t&&t<x[1]?" now":""}" data-i="${n}" style="left:${l+2}px;width:${Math.max(r-l-4,8)}px" title="${esc(x[3])}"><b>${esc(x[2])}</b><small>${hm(x[0])} – ${hm(x[1])}</small></button>`}).join(""):`<button class="pg none" data-i="${n}" style="left:2px;width:${W-4}px">No guide information</button>`;
+   h+=`</div></div>`});
+  h+=`<div class="nowline" style="left:calc(${innerWidth<600?120:170}px + ${(t-s0)*PX}px)"></div>`;
+  $("grid").innerHTML=h+more()}}
+
+function info(){if(!cur)return;const c=cur,[p,nx]=nowNext(c),t=nowM();
+ $("ctitle").textContent=p?p[2]:c.name;$("cmeta").textContent=c.name;
+ $("ctime").textContent=p?`${hm(p[0])} – ${hm(p[1])} · ${Math.round(p[1]-t)} min left`:c.cats.join(", ");
+ $("cprog").style.width=p?((t-p[0])/(p[1]-p[0])*100).toFixed(1)+"%":"0";
+ $("cdesc").textContent=p&&p[3]?p[3]:/geo-blocked/i.test(c.name)?"This channel is geo-blocked, so it may only play in some countries.":(/youtube\.com\/embed/.test(c.url)?"Official live stream on YouTube. If it says the stream is offline, the channel isn't broadcasting right now.":"Live stream.");
+ $("cnext").innerHTML=nx?`Up next <strong>${esc(nx[2])}</strong> at ${hm(nx[0])}`:""}
+
+function msg(t){$("msg").textContent=t;$("msg").style.display=t?"grid":"none"}
+const canNative=()=>{const v=document.createElement("video");return !!v.canPlayType("application/vnd.apple.mpegurl")};
+const isApple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const isYT=u=>/youtube(-nocookie)?\.com\/embed\//i.test(u);
+function play(c){if(!c)return;cur=c;document.body.classList.add("watching");info();render();
+ const v=$("v"),yt=$("yt");if(hls){hls.destroy();hls=null}v.removeAttribute("src");v.load();
+ if(isYT(c.url)){clearTimeout(play.t);msg("");yt.hidden=false;yt.src=c.url+(c.url.includes("?")?"&":"?")+"autoplay=1&mute=1&playsinline=1";return}
+ yt.hidden=true;if(yt.src)yt.src="about:blank";msg("Tuning…");
+ const fail=()=>msg("This channel won't play right now. Try the next one.");
+ const su=streamUrl(c);const native=()=>{v.src=su;v.play().catch(()=>{})};
+ if(isApple&&canNative())native();
+ else if(window.Hls&&Hls.isSupported()&&!/\.mp4(\?|$)/i.test(c.url)){hls=new Hls({maxBufferLength:20});hls.loadSource(su);hls.attachMedia(v);
+  hls.on(Hls.Events.MANIFEST_PARSED,()=>{v.play().catch(()=>{})});
+  hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal){if(canNative()){hls.destroy();hls=null;native()}else fail()}})}
+ else native();
+ v.onplaying=()=>msg("");v.onerror=fail;
+ clearTimeout(play.t);play.t=setTimeout(()=>{if(v.readyState<2&&$("msg").style.display!=="none")fail()},15000)}
+
+/* ---------- channel tester ---------- */
+function testOne(c){if(isYT(c.url))return Promise.resolve("ok");return new Promise(done=>{const v=document.createElement("video");v.muted=true;let h=null,fin=false;
+ const end=r=>{if(fin)return;fin=true;clearTimeout(to);try{h&&h.destroy()}catch(e){}v.removeAttribute("src");try{v.load()}catch(e){}done(r)};
+ const to=setTimeout(()=>end("dead"),12000);
+ if(window.Hls&&Hls.isSupported()&&!/\.mp4(\?|$)/i.test(c.url)){h=new Hls({maxBufferLength:4});h.on(Hls.Events.FRAG_LOADED,()=>end("ok"));h.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)end("dead")});h.loadSource(streamUrl(c));h.attachMedia(v)}
+ else{v.oncanplay=()=>end("ok");v.onerror=()=>end("dead");v.src=streamUrl(c);v.load()}})}
+async function runScan(){if(scanning){scanning=false;return}
+ scanning=true;$("scan").textContent="Stop testing";const list=view.slice();let i=0,done=0,dead=0;
+ const worker=async()=>{while(scanning&&i<list.length){const c=list[i++];scan[c.url]="testing";const r=await testOne(c);scan[c.url]=r;done++;if(r==="dead")dead++;
+  $("prog").textContent=`Tested ${done} of ${list.length} · ${dead} dead`;if(done%5===0){ls.set("fcl-scan",scan);render()}}};
+ await Promise.all(Array.from({length:(pl().relay||list.some(c=>relayHost(c.url)))?1:4},worker));
+ for(const k in scan)if(scan[k]==="testing")delete scan[k];
+ scanning=false;ls.set("fcl-scan",scan);$("scan").textContent="Test channels in view";render()}
+
+/* ---------- edit mode ---------- */
+function freshDraft(){const R=(()=>{const cat={};for(const [c,l] of Object.entries(cfg.my_categories||{}))for(const n of l)cat[n]=c;return cat})();
+ return {hide:new Set(cfg.hide_channels||[]),hideCats:new Set(cfg.hide_categories||[]),cat:R,cats:Object.keys(cfg.my_categories||{})}}
+function saveDraft(){ls.set("fcl-draft",{hide:[...draft.hide],hideCats:[...draft.hideCats],cat:draft.cat,cats:draft.cats})}
+function loadDraft(){const d=ls.get("fcl-draft",null);draft=d?{hide:new Set(d.hide),hideCats:new Set(d.hideCats),cat:d.cat||{},cats:d.cats||[]}:freshDraft()}
+function editsChanged(){saveDraft();apply();rail();render()}
+function buildConfig(){const my={};for(const k of draft.cats)my[k]=[];for(const [n,k] of Object.entries(draft.cat)){if(!my[k])my[k]=[];my[k].push(n)}
+ return JSON.stringify({...cfg,hide_channels:[...draft.hide].sort(),hide_categories:[...draft.hideCats].sort(),my_categories:my},null,2)}
+function editUrl(){const h=location.hostname;if(!h.endsWith(".github.io"))return "https://github.com";const user=h.split(".")[0],repo=location.pathname.split("/").filter(Boolean)[0]||h;return `https://github.com/${user}/${repo}/edit/main/config.json`}
+
+/* ---------- loading ---------- */
+async function getText(local,remote){if(local){try{const r=await fetch(local,{cache:"no-cache"});if(r.ok)return await r.text()}catch(e){}}
+ if(!remote)throw new Error("not found");const r=await fetch(remote);if(!r.ok)throw new Error(r.status);return r.text()}
+async function load(){const p=pl();msg("Loading channels…");$("status").textContent="";guide={};cur=null;document.body.classList.remove("watching");ls.set("fcl-src4",p.key);
+ try{raw=parse(await getText(`data/${p.key}.m3u`,isLocal(p.m3u)?p.m3u:p.m3u));cat="All";shown=PAGE;apply();rail();render();msg("Pick a channel to start watching.")}
+ catch(e){msg("Couldn't load the playlist. Check your connection and try again.");$("status").textContent=String(e);return}
+ let g="No guide yet. It appears after the next scheduled update.";
+ try{const r=await fetch(`data/guide-${p.key}.json`,{cache:"no-cache"});if(r.ok){const j=await r.json();guide=j.ch||{};const n=all.filter(c=>guide[c.key]).length;g=`Guide for ${n} channels · updated ${new Date(j.generated*1000).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}`;render()}}catch(e){}
+ $("status").textContent=`${all.length} channels. ${g}`}
+
+async function init(){try{const r=await fetch("config.json",{cache:"no-cache"});if(r.ok)cfg={...DEF,...await r.json()}}catch(e){}
+ document.title=cfg.site_name;$("sname").textContent=cfg.site_name;
+ $("src").innerHTML=cfg.playlists.map(p=>`<option value="${esc(p.key)}">${esc(p.name)}</option>`).join("");
+ const saved=ls.get("fcl-src4",null);$("src").value=cfg.playlists.some(p=>p.key===saved)?saved:(cfg.default_playlist||cfg.playlists[0].key);
+ if(cfg.playlists.length<2)$("src").hidden=true;
+ if(MANAGE){loadDraft();$("mbar").hidden=false;$("foot").textContent="Edit mode: hide channels, move them into your own categories, hide whole categories from the rail, then tap Copy settings. Only you see this page, at the #manage address."}
+ load()}
+
+/* ---------- events ---------- */
+$("rail").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.id==="togCat"){draft.hideCats.has(cat)?draft.hideCats.delete(cat):draft.hideCats.add(cat);editsChanged();return}
+ cat=b.dataset.c;shown=PAGE;rail();render()};
+const pick=e=>{if(e.target.closest("select"))return;
+ const h=e.target.closest("[data-h]");if(h){const c=raw[+h.dataset.h],k=c.name;draft.hide.has(k)||(c.id&&draft.hide.has(c.id))?(draft.hide.delete(k),c.id&&draft.hide.delete(c.id)):draft.hide.add(k);editsChanged();return}
+ const f=e.target.closest("[data-f]");if(f){const c=raw[+f.dataset.f];favs.has(c.url)?favs.delete(c.url):favs.add(c.url);ls.set("fcl-favs2",[...favs]);rail();render();return}
+ if(e.target.id==="more"){shown+=PAGE;render();return}
+ const r=e.target.closest("[data-i]");if(r){play(raw[+r.dataset.i]);window.scrollTo({top:0,behavior:"smooth"})}};
+$("list").onclick=pick;$("grid").onclick=pick;
+$("list").onchange=e=>{const s=e.target.closest("[data-mv]");if(!s)return;const c=raw[+s.dataset.mv];if(s.value)draft.cat[c.name]=s.value;else delete draft.cat[c.name];editsChanged()};
+$("list").onkeydown=e=>{if(e.key==="Enter"&&!e.target.closest("button,select")){const r=e.target.closest("[data-i]");if(r)play(raw[+r.dataset.i])}};
+$("q").oninput=()=>{shown=PAGE;render()};
+$("src").onchange=load;
+const setMode=m=>{mode=m;ls.set("fcl-mode",m);render()};
+$("vList").onclick=()=>setMode("list");$("vGuide").onclick=()=>setMode("guide");
+const step=d=>{if(!view.length)return;let k=view.indexOf(cur);k=k<0?0:(k+d+view.length)%view.length;play(view[k])};
+$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==="ArrowDown"){e.preventDefault();step(1)}if(e.key==="ArrowUp"){e.preventDefault();step(-1)}});
+$("fs").onclick=()=>{const s=$("screen"),v=$("v");try{if(s.requestFullscreen){s.requestFullscreen().catch(()=>v.webkitEnterFullscreen&&v.webkitEnterFullscreen())}else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()}catch(e){}};
+addEventListener("orientationchange",()=>setTimeout(()=>window.scrollTo(0,0),300));
+$("qrb").onclick=()=>{const u=location.href.split("#")[0];$("qr").innerHTML="";$("qrurl").textContent=u;
+ try{new QRCode($("qr"),{text:u,width:240,height:240,correctLevel:QRCode.CorrectLevel.M})}catch(e){$("qr").textContent="QR library didn't load."}
+ $("qrwrap").classList.add("on");$("app").style.display="none"};
+$("qrclose").onclick=()=>{$("qrwrap").classList.remove("on");$("app").style.display=""};
+$("print").onclick=()=>{try{window.print()}catch(e){}};
+$("scan").onclick=runScan;
+$("hideDead").onclick=()=>{let n=0;for(const c of raw)if(scan[c.url]==="dead"&&!draft.hide.has(c.name)){draft.hide.add(c.name);n++}$("prog").textContent=`Hid ${n} dead channels`;editsChanged()};
+$("showHidden").onchange=()=>{apply();rail();render()};
+$("addCat").onclick=()=>{const n=$("newCat").value.trim();if(!n){$("prog").textContent="Type a category name first";return}if(!draft.cats.includes(n))draft.cats.push(n);$("newCat").value="";$("prog").textContent=`Added "${n}". Use "Move to…" on any channel.`;editsChanged()};
+$("save").onclick=()=>{$("cfgout").value=buildConfig();$("editlink").href=editUrl();$("savebox").hidden=false;$("savebox").scrollIntoView({behavior:"smooth"})};
+$("copycfg").onclick=async()=>{try{await navigator.clipboard.writeText($("cfgout").value);$("copycfg").textContent="Copied"}catch(e){$("cfgout").select();$("copycfg").textContent="Selected, now copy"}setTimeout(()=>$("copycfg").textContent="Copy",2500)};
+$("closesave").onclick=()=>{$("savebox").hidden=true};
+$("reset").onclick=()=>{draft=freshDraft();saveDraft();$("prog").textContent="Edits undone";editsChanged()};
+setInterval(()=>{info();if(!scanning)render()},6e4);
+init();
+}
+</script>
+</body>
+</html>
