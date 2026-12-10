@@ -127,7 +127,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 }
 </style>
 <section class="hero" aria-label="Now playing">
-  <div class="screen" id="screen"><video id="v" playsinline controls muted></video><span class="badge">LIVE</span><div class="msg" id="msg">Loading channels…</div></div>
+  <div class="screen" id="screen"><video id="v" playsinline controls muted></video><iframe id="yt" hidden allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:3"></iframe><span class="badge">LIVE</span><div class="msg" id="msg">Loading channels…</div></div>
   <div class="info">
     <div class="meta" id="cmeta">Pick a channel</div>
     <h2 id="ctitle">Forest City Live</h2>
@@ -280,14 +280,17 @@ function info(){if(!cur)return;const c=cur,[p,nx]=nowNext(c),t=nowM();
  $("ctitle").textContent=p?p[2]:c.name;$("cmeta").textContent=c.name;
  $("ctime").textContent=p?`${hm(p[0])} – ${hm(p[1])} · ${Math.round(p[1]-t)} min left`:c.cats.join(", ");
  $("cprog").style.width=p?((t-p[0])/(p[1]-p[0])*100).toFixed(1)+"%":"0";
- $("cdesc").textContent=p&&p[3]?p[3]:/geo-blocked/i.test(c.name)?"This channel is geo-blocked, so it may only play in some countries.":"Live stream.";
+ $("cdesc").textContent=p&&p[3]?p[3]:/geo-blocked/i.test(c.name)?"This channel is geo-blocked, so it may only play in some countries.":(/youtube\.com\/embed/.test(c.url)?"Official live stream on YouTube. If it says the stream is offline, the channel isn't broadcasting right now.":"Live stream.");
  $("cnext").innerHTML=nx?`Up next <strong>${esc(nx[2])}</strong> at ${hm(nx[0])}`:""}
 
 function msg(t){$("msg").textContent=t;$("msg").style.display=t?"grid":"none"}
 const canNative=()=>{const v=document.createElement("video");return !!v.canPlayType("application/vnd.apple.mpegurl")};
 const isApple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const isYT=u=>/youtube(-nocookie)?\.com\/embed\//i.test(u);
 function play(c){if(!c)return;cur=c;document.body.classList.add("watching");info();render();
- const v=$("v");if(hls){hls.destroy();hls=null}v.removeAttribute("src");v.load();msg("Tuning…");
+ const v=$("v"),yt=$("yt");if(hls){hls.destroy();hls=null}v.removeAttribute("src");v.load();
+ if(isYT(c.url)){clearTimeout(play.t);msg("");yt.hidden=false;yt.src=c.url+(c.url.includes("?")?"&":"?")+"autoplay=1&mute=1&playsinline=1";return}
+ yt.hidden=true;if(yt.src)yt.src="about:blank";msg("Tuning…");
  const fail=()=>msg("This channel won't play right now. Try the next one.");
  const su=streamUrl(c);const native=()=>{v.src=su;v.play().catch(()=>{})};
  if(isApple&&canNative())native();
@@ -299,7 +302,7 @@ function play(c){if(!c)return;cur=c;document.body.classList.add("watching");info
  clearTimeout(play.t);play.t=setTimeout(()=>{if(v.readyState<2&&$("msg").style.display!=="none")fail()},15000)}
 
 /* ---------- channel tester ---------- */
-function testOne(c){return new Promise(done=>{const v=document.createElement("video");v.muted=true;let h=null,fin=false;
+function testOne(c){if(isYT(c.url))return Promise.resolve("ok");return new Promise(done=>{const v=document.createElement("video");v.muted=true;let h=null,fin=false;
  const end=r=>{if(fin)return;fin=true;clearTimeout(to);try{h&&h.destroy()}catch(e){}v.removeAttribute("src");try{v.load()}catch(e){}done(r)};
  const to=setTimeout(()=>end("dead"),12000);
  if(window.Hls&&Hls.isSupported()&&!/\.mp4(\?|$)/i.test(c.url)){h=new Hls({maxBufferLength:4});h.on(Hls.Events.FRAG_LOADED,()=>end("ok"));h.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)end("dead")});h.loadSource(streamUrl(c));h.attachMedia(v)}

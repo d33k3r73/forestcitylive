@@ -21,6 +21,12 @@
           "epg": [
             "auto"
           ]
+        },
+        {
+          "m3u": "my/youtube.m3u",
+          "group_prefix": "",
+          "uppercase": false,
+          "epg": []
         }
       ]
     },
