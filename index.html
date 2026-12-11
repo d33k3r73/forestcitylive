@@ -210,10 +210,9 @@ const pl=()=>cfg.playlists.find(p=>p.key===$("src").value)||cfg.playlists[0];
 const isLocal=u=>!/^https?:/i.test(u);
 const relayHost=u=>{try{return (cfg.relay_hosts||["pluto.tv"]).some(h=>{const x=new URL(u).hostname;return x===h||x.endsWith("."+h)})}catch(e){return false}};
 const streamUrl=c=>{
-  const p=pl();
-  const useRelay = (p && p.relay) || relayHost(c.url);
-  if (cfg.relay_url && useRelay) {
-    return cfg.relay_url.replace(/\/+$/,"") + "/?url=" + encodeURIComponent(c.url);
+  // Use CORS proxy for insecure http links to bypass Mixed Content blocking
+  if (c.url.startsWith("http://")) {
+    return "https://corsproxy.io/?" + encodeURIComponent(c.url);
   }
   return c.url;
 };
