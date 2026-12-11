@@ -1,4 +1,16 @@
-"""Builds data/<key>.m3u and data/guide-<key>.json for the Forest City Live page."""
+"""Builds data/<key>.m3u and data/guide-<key>.json for the Forest City Live page.
+
+Everything it does is controlled by config.json in the repository:
+  playlists   each with a key, a name, an "m3u" source and an "epg" list.
+              Sources can be web addresses or files in this repository
+              (for example "my/my-channels.m3u"). "auto" in the epg list means
+              "use the guide named in the playlist's first line".
+  hide_channels / hide_categories   channels left out of the guide, which keeps it small.
+  guide_hours, guide_descriptions   how much guide data to keep.
+
+Runs on GitHub Actions every 3 hours, and whenever config.json changes.
+Set LOCAL_DIR to test offline with local copies of the web files.
+"""
 import gzip, json, os, re, sys, time, urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -6,27 +18,32 @@ from datetime import datetime
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 OUT = os.path.join(ROOT, "data")
 LOCAL = os.environ.get("LOCAL_DIR")
-MAX_GUIDE_BYTES = 4_000_000
+MAX_GUIDE_BYTES = 4_000_000  # above this, descriptions are dropped so phones load it quickly
 DESC_LEN = 110
+
 
 def load_config():
     with open(os.path.join(ROOT, "config.json"), encoding="utf-8") as f:
         return json.load(f)
 
+
 def is_web(src):
     return re.match(r"https?://", src or "", re.I) is not None
+
 
 def open_source(src):
     if not is_web(src):
         return open(os.path.join(ROOT, src), "rb")
     if LOCAL:
         return open(os.path.join(LOCAL, os.path.basename(src.split("?")[0])), "rb")
-    req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0"})
+    req = urllib.request.Request(src, headers={"User-Agent": "forest-city-live-guide/2.0"})
     return urllib.request.urlopen(req, timeout=180)
+
 
 def norm(name):
     name = re.sub(r"\[.*?\]|\(.*?\)", "", name or "")
     return re.sub(r"[^a-z0-9]", "", name.lower())
+
 
 def parse_m3u(text):
     header = text.split("\n", 1)[0]
@@ -47,8 +64,10 @@ def parse_m3u(text):
         })
     return epgs, chans
 
+
 def key_for(ch):
     return ch["id"] or "n:" + norm(ch["name"])
+
 
 def xmltv_time(s):
     s = s.strip()
@@ -56,7 +75,9 @@ def xmltv_time(s):
         return int(datetime.strptime(s, "%Y%m%d%H%M%S %z").timestamp())
     return int(datetime.strptime(s[:14], "%Y%m%d%H%M%S").timestamp())
 
+
 def visible(chans, cfg):
+    """Channels the viewer will see, so the guide skips hidden ones."""
     hide = set(cfg.get("hide_channels", []))
     hide_cats = set(cfg.get("hide_categories", []))
     rename = cfg.get("rename_categories", {})
@@ -71,6 +92,7 @@ def visible(chans, cfg):
             continue
         out.append(c)
     return out
+
 
 def build_guide(epg_srcs, chans, hours, with_desc):
     ids = {c["id"]: key_for(c) for c in chans if c["id"]}
@@ -117,6 +139,7 @@ def build_guide(epg_srcs, chans, hours, with_desc):
             print(f"    guide {src} failed: {exc}", file=sys.stderr)
     return {k: [v[s] for s in sorted(v)] for k, v in out.items()}
 
+
 def main():
     cfg = load_config()
     os.makedirs(OUT, exist_ok=True)
@@ -126,34 +149,11 @@ def main():
     for p in cfg.get("playlists", []):
         key, src = p["key"], p["m3u"]
         print(f"{key}: {src}")
-        text = ""
-        
-        if "api" in p:
-            try:
-                api = p["api"]
-                api_url = f"{api['url']}/player_api.php?username={api['user']}&password={api['pass']}&action=get_live_streams"
-                req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req, timeout=180) as response:
-                    streams = json.loads(response.read().decode("utf-8"))
-                
-                text = "#EXTM3U\n"
-                for s in streams:
-                    name = s.get("name", "Unknown")
-                    stream_id = s.get("stream_id")
-                    icon = s.get("stream_icon", "")
-                    text += f'#EXTINF:-1 tvg-id="{stream_id}" tvg-logo="{icon}" group-title="Live TV",{name}\n'
-                    text += f'{api["url"]}/live/{api["user"]}/{api["pass"]}/{stream_id}.m3u8\n'
-                print(f"  Successfully pulled {len(streams)} channels via API.")
-            except Exception as api_exc:
-                print(f"  API failed: {api_exc}", file=sys.stderr)
-                continue
-        else:
-            try:
-                text = open_source(src).read().decode("utf-8", "replace")
-            except Exception as exc:
-                print(f"  playlist failed ({exc}).", file=sys.stderr)
-                continue
-
+        try:
+            text = open_source(src).read().decode("utf-8", "replace")
+        except Exception as exc:
+            print(f"  playlist failed: {exc}", file=sys.stderr)
+            continue
         merged_epgs = []
         for m in p.get("merge", []):
             try:
@@ -173,10 +173,8 @@ def main():
             body = re.sub(r'group-title="([^"]*)"', regroup, body)
             text = text.rstrip("\n") + "\n" + body.strip("\n") + "\n"
             print(f"  merged {m['m3u']}")
-            
         with open(os.path.join(OUT, f"{key}.m3u"), "w", encoding="utf-8") as f:
             f.write(text)
-            
         header_epgs, chans = parse_m3u(text)
         epgs = []
         for e in p.get("epg", ["auto"]):
@@ -201,6 +199,7 @@ def main():
             os.remove(os.path.join(OUT, name))
     with open(os.path.join(OUT, "summary.json"), "w") as f:
         json.dump(summary, f, indent=1)
+
 
 if __name__ == "__main__":
     main()
