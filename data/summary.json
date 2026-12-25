@@ -13,7 +13,7 @@
   "channels": 1934,
   "shown": 1934,
   "with_guide": 497,
-  "guide_mb": 1.17,
+  "guide_mb": 1.14,
   "epg": [
    "https://epg.kanya.io/us/guide.xml.gz"
   ]
@@ -30,8 +30,8 @@
  "free": {
   "channels": 2202,
   "shown": 2202,
-  "with_guide": 738,
-  "guide_mb": 3.0,
+  "with_guide": 730,
+  "guide_mb": 2.93,
   "epg": [
    "https://epgshare01.online/epgshare01/epg_ripper_AL1.xml.gz",
    "https://epgshare01.online/epgshare01/epg_ripper_ALJAZEERA1.xml.gz",
