@@ -3,7 +3,7 @@
   "channels": 1992,
   "shown": 1992,
   "with_guide": 641,
-  "guide_mb": 1.88,
+  "guide_mb": 1.73,
   "epg": [
    "https://epg.kanya.io/us/guide.xml.gz",
    "https://github.com/matthuisman/i.mjh.nz/raw/master/PlutoTV/ca.xml.gz"
@@ -13,7 +13,7 @@
   "channels": 1935,
   "shown": 1935,
   "with_guide": 497,
-  "guide_mb": 1.15,
+  "guide_mb": 1.04,
   "epg": [
    "https://epg.kanya.io/us/guide.xml.gz"
   ]
@@ -31,7 +31,7 @@
   "channels": 2202,
   "shown": 2202,
   "with_guide": 729,
-  "guide_mb": 2.86,
+  "guide_mb": 2.93,
   "epg": [
    "https://epgshare01.online/epgshare01/epg_ripper_AL1.xml.gz",
    "https://epgshare01.online/epgshare01/epg_ripper_ALJAZEERA1.xml.gz",
